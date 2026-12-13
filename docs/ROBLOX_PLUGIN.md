@@ -2,7 +2,7 @@
 
 Source: `integrations/roblox-plugin/` (`Core.luau` operations, `Transport.luau` protocol, `init.server.luau` UI).
 
-**Status:** verified under Lune against the real bridge; **not yet run inside Roblox Studio.**
+**Status:** verified in real Roblox Studio (18/18 operations on a blank place, `scripts/studio-live.mjs`) and under Lune in the test suite.
 
 ## Set up
 1. Open OpenForge Desktop → Roblox Studio → **Install plugin** (copies `OpenForge.rbxm` to `~/Documents/Roblox/Plugins`), then restart Studio.

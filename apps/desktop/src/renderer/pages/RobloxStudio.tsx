@@ -49,7 +49,7 @@ export function RobloxStudio() {
               </div>
               {msg && <p className="mt-2 text-gold-400">{msg}</p>}
               {!d.pluginBundled && <p className="mt-2 text-bad">This build does not include the plugin.</p>}
-              <p className="mt-2 text-ink-400">The plugin has been tested under Lune against this bridge, not yet inside Roblox Studio.</p>
+              <p className="mt-2 text-ink-400">Studio sessions are shared by all projects: check who is asking before you approve a change.</p>
             </Panel>
             <Panel title={`Sessions (${d.sessions.length})`}>
               {!d.sessions.length ? <Empty>No Studio session connected.</Empty> : d.sessions.map((x) => (
