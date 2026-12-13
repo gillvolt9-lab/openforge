@@ -183,7 +183,7 @@ describe("credentials and provider config", () => {
   it("round-trips config (mode 600), rejects unknown keys, and skips providers lacking credentials", async () => {
     const dir = tmpDir(); const file = path.join(dir, "providers.json");
     saveProviderConfig({ openai: { model: "m" }, spendLimitUsdPerDay: 5 }, file);
-    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+    if (process.platform !== "win32") expect(fs.statSync(file).mode & 0o777).toBe(0o600);
     expect(loadProviderConfig(file)).toEqual({ openai: { model: "m" }, spendLimitUsdPerDay: 5 });
     fs.writeFileSync(file, JSON.stringify({ openai: { model: "m", apiKey: "sk-should-not-be-here" } }));
     expect(() => loadProviderConfig(file)).toThrow();
@@ -206,7 +206,7 @@ describe("configured provider end-to-end through the MCP gateway", () => {
     });
     const cfg = path.join(tmpDir(), "providers.json");
     saveProviderConfig({ openai: { model: "e2e-model", baseUrl: base, pricePerImageUsd: 0.05 }, spendLimitUsdPerDay: 1 }, cfg);
-    const stdio = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../servers/gateway/dist/stdio.js");
+    const stdio = path.resolve(import.meta.dirname, "../servers/gateway/dist/stdio.js");
     const c = new Client({ name: "e2e", version: "1" });
     await c.connect(new StdioClientTransport({
       command: process.execPath, args: [stdio, "--project", tmpDir(), "--init", "--allow", "read,modify"], stderr: "pipe",

@@ -101,7 +101,7 @@ describe("pairing and transport security", () => {
   it("advertises the bridge in a private file that disappears on stop", async () => {
     const { home, server } = await setup();
     const f = bridgeInfoFile(home);
-    expect(fs.statSync(f).mode & 0o777).toBe(0o600);
+    if (process.platform !== "win32") expect(fs.statSync(f).mode & 0o777).toBe(0o600);
     expect(locateBridge(home)?.port).toBeGreaterThan(0);
     await server.stop();
     expect(locateBridge(home)).toBeNull();

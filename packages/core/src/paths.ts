@@ -20,6 +20,9 @@ export function isDeniedPath(rel: string): boolean {
   return DENIED_NAME.test(base) && base !== ".env.example";
 }
 
+/** Paths returned to agents and stored in records always use "/", on every OS. */
+export const toPosix = (p: string) => p.split(path.sep).join("/");
+
 /**
  * Resolve a project-relative path to an absolute path that is guaranteed to
  * stay inside `root`, including after symlink resolution.

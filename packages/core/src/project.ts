@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { ProjectManifest } from "@openforge/shared-types";
-import { resolveInside, PathError, isDeniedPath } from "./paths.js";
+import { resolveInside, PathError, isDeniedPath, toPosix } from "./paths.js";
 
 export const OPENFORGE_DIR = ".openforge";
 
@@ -56,7 +56,7 @@ export class Project {
 
   /** Validate a project-relative path and return its normalised, root-relative form. */
   relativeSafe(rel: string): string {
-    return path.relative(this.root, resolveInside(this.root, rel)).split(path.sep).join("/");
+    return toPosix(path.relative(this.root, resolveInside(this.root, rel)));
   }
 
   listFiles(rel = ".", opts: { maxEntries?: number } = {}): { entries: FileEntry[]; truncated: boolean } {
@@ -66,7 +66,7 @@ export class Project {
     const entries: FileEntry[] = [];
     let truncated = false;
     for (const d of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-      const relPath = path.relative(this.root, path.join(dir, d.name));
+      const relPath = toPosix(path.relative(this.root, path.join(dir, d.name)));
       if (isDeniedPath(relPath) || d.name === "node_modules") continue;
       if (entries.length >= max) { truncated = true; break; }
       if (d.isDirectory()) entries.push({ path: relPath, type: "dir" });

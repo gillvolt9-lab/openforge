@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { OPENFORGE_DIR, type Project } from "@openforge/core";
+import { OPENFORGE_DIR, toPosix, type Project } from "@openforge/core";
 import { defaultToolchain, unpackedPath, type Toolchain } from "./toolchain.js";
 
 export type CheckStatus = "passed" | "failed" | "skipped" | "error";
@@ -56,7 +56,7 @@ export function luauSyntax(project: Project, tc: Toolchain, rel = "."): Promise<
       const results = JSON.parse(r.stdout.trim().split("\n").pop()!) as { file: string; ok: boolean; error?: string }[];
       const findings: Finding[] = results.filter((x) => !x.ok).map((x) => {
         const m = /syntax error: (\d+): (.*)/.exec(x.error ?? "");
-        return { file: path.relative(project.root, x.file), line: m ? Number(m[1]) : undefined, severity: "error" as const, message: m?.[2] ?? (x.error ?? "syntax error").split("\n")[0]! };
+        return { file: toPosix(path.relative(project.root, x.file)), line: m ? Number(m[1]) : undefined, severity: "error" as const, message: m?.[2] ?? (x.error ?? "syntax error").split("\n")[0]! };
       });
       return { status: findings.length ? "failed" : "passed", summary: `${results.length} file(s) compiled, ${findings.length} with syntax errors.`, findings };
     } finally {
@@ -90,7 +90,7 @@ export function selene(project: Project, tc: Toolchain, rel = "."): Promise<Chec
         if (!line.startsWith("{")) continue;
         const j = JSON.parse(line);
         if (j.type === "Diagnostic") {
-          findings.push({ file: path.relative(project.root, j.primary_label.filename), line: j.primary_label.span.start_line + 1, severity: j.severity === "Error" ? "error" : "warning", code: j.code, message: j.message });
+          findings.push({ file: toPosix(path.relative(project.root, j.primary_label.filename)), line: j.primary_label.span.start_line + 1, severity: j.severity === "Error" ? "error" : "warning", code: j.code, message: j.message });
         } else if (j.type === "Summary") parseErrors = j.parse_errors;
       }
       if (r.code !== 0 && findings.length === 0 && !r.stdout.includes('"Summary"')) throw new Error(`selene failed: ${(r.stderr || r.stdout).trim().slice(0, 300)}`);

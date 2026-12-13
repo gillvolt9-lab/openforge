@@ -35,7 +35,7 @@ export class AssetStore {
       geometry = { meshes: g.meshes, vertices: g.vertices, triangles: g.triangles, sizeMeters: g.sizeMeters, materials: g.materials.length, textures: g.textures.length, issues: g.issues };
     }
     const id = crypto.randomUUID();
-    const rel = path.join(OPENFORGE_DIR, "assets", id, `asset.${file.format}`);
+    const rel = [OPENFORGE_DIR, "assets", id, `asset.${file.format}`].join("/");
     fs.mkdirSync(this.dir(id), { recursive: true });
     fs.writeFileSync(path.join(this.project.root, rel), file.data, { flag: "wx" });
     const record: AssetRecord = AssetRecord.parse({

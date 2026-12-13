@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { EventLog } from "@openforge/core";
+import { EventLog, Project } from "@openforge/core";
 import { startHttp } from "@openforge/gateway/http";
 import { tmpDir } from "./helpers.js";
 
@@ -133,5 +133,24 @@ describe("MCP gateway over Streamable HTTP", () => {
     cleanups.push(() => client.close());
     const info = json(await client.callTool({ name: "openforge_project_info", arguments: {} }));
     expect(info.grantedPermissions).toEqual(["read"]);
+  });
+});
+
+describe("HTTP gateway as a command", () => {
+  it("starts when run directly from a path containing spaces", async () => {
+    const { spawn } = await import("node:child_process");
+    const link = path.join(tmpDir(), "with space");
+    fs.symlinkSync(path.resolve(import.meta.dirname, ".."), link, "junction");
+    const project = tmpDir();
+    Project.open(project, { init: true });
+    const child = spawn(process.execPath, [path.join(link, "servers/gateway/dist/http.js"), "--project", project, "--port", "0"], { env: { ...process.env, OPENFORGE_HTTP_TOKEN: "x".repeat(24), OPENFORGE_STATE_DIR: tmpDir() } });
+    try {
+      const line = await new Promise<string>((resolve, reject) => {
+        let err = "";
+        child.stderr.on("data", (d) => { err += d; if (err.includes("gateway ready")) resolve(err); });
+        child.on("exit", (c) => reject(new Error(`exited ${c}: ${err}`)));
+      });
+      expect(line).toMatch(/http:\/\/127\.0\.0\.1:\d+\/mcp/);
+    } finally { child.kill(); }
   });
 });

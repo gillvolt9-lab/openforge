@@ -4,7 +4,9 @@ import http from "node:http";
 import { parseArgs } from "node:util";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { EventLog, Project } from "@openforge/core";
+import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { openforgeHome } from "@openforge/providers";
 import { bootstrap, type GatewayConfig } from "./bootstrap.js";
 
@@ -53,7 +55,8 @@ export function startHttp(cfg: GatewayConfig, opts: { token: string; port: numbe
   });
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// pathToFileURL: a naive "file://" + path breaks on Windows and on paths containing spaces.
+if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   const { values } = parseArgs({ options: { project: { type: "string" }, allow: { type: "string" }, port: { type: "string", default: "8787" } } });
   const token = process.env.OPENFORGE_HTTP_TOKEN;
   const projectRoot = values.project ?? process.env.OPENFORGE_PROJECT;
