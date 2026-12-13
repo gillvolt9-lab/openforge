@@ -1,0 +1,32 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "packages/shared-types"
+    },
+    {
+      "path": "packages/ui-builder"
+    },
+    {
+      "path": "packages/core"
+    },
+    {
+      "path": "packages/generation-engine"
+    },
+    {
+      "path": "servers/gateway"
+    },
+    {
+      "path": "packages/checks"
+    },
+    {
+      "path": "packages/model-tools"
+    },
+    {
+      "path": "packages/providers"
+    },
+    {
+      "path": "packages/bridge"
+    }
+  ]
+}

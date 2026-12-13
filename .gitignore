@@ -1,0 +1,12 @@
+node_modules/
+dist/
+out/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.openforge/secrets/
+.DS_Store
+coverage/
+release/
+apps/desktop/build/icon-1024.png

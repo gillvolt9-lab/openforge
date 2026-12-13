@@ -1,0 +1,118 @@
+import type { AssetRecord, EventRecord, ProjectManifest, ProviderCapabilities, Task, VisualProfileData, VisualReference, Handoff } from "@openforge/shared-types";
+
+export interface JobView {
+  id: string; kind: "image" | "model3d"; status: string; progress: number; provider: string; attempts: number;
+  prompt: string; assetIds: string[]; error?: string; createdAt: string;
+}
+export interface AgentView { name: string; lastActivity: string; calls: number; lastTool: string; denied: number }
+export interface ToolView { name: string; description: string; readOnly: boolean }
+export interface QaResult { name: string; file: string; status: string; ms: number; message?: string }
+export interface QaRun { id: string; startedAt: string; ms: number; passed: number; failed: number; total: number; results: QaResult[]; error?: string }
+export interface ToolchainItem { name: string; found: boolean; path?: string; version?: string; purpose: string }
+export interface FileEntryView { path: string; type: "file" | "dir"; bytes?: number }
+export interface CheckView { name: string; status: "passed" | "failed" | "skipped" | "error"; durationMs: number; summary: string; tool?: string; findings: Array<{ file?: string; line?: number; severity: string; code?: string; message: string }> }
+export interface UiResult { ok: boolean; error?: string; nodeCount?: number; warnings?: Array<{ node: string; message: string }>; buildScript?: string; runtimeScript?: string | null }
+export interface ProviderSettings {
+  config: { openai?: { model: string; baseUrl?: string; pricePerImageUsd?: number }; comfyui?: { baseUrl: string; workflowFile: string }; spendLimitUsdPerDay?: number };
+  keyPresent: { openai: boolean };
+  credentialStore: string;
+  canStoreKeys: boolean;
+  warnings: string[];
+  providers: ProviderCapabilities[];
+  usageTodayUsd: number;
+}
+export interface TaskContextView { note: string; task: Task; handoffs: Handoff[]; projectRules: string; conflicts: Array<{ path: string; taskId: string; taskTitle: string; owner: string | null }> }
+
+export interface Dashboard {
+  project: ProjectManifest | null; root: string | null;
+  agents: AgentView[]; jobs: JobView[]; assets: number; pendingApprovals: number;
+  tasks: { open: number; inProgress: number; done: number };
+  recentEvents: EventRecord[]; providers: ProviderCapabilities[]; lastQa: QaRun | null;
+  spendTodayUsd: number;
+  health: { sqlite: boolean; gatewayBuilt: boolean; node: string; electron: string };
+}
+
+export interface GatewaySnippets { claudeCode: string; codexToml: string; genericJson: string; httpNote: string }
+
+/** The only surface the renderer can call; implemented over IPC in preload.ts. */
+export interface AppInfo {
+  name: string; version: string; packaged: boolean; platform: string; arch: string; electron: string; node: string;
+  dataDir: string; logsDir: string; gatewayScript: string | null; execPath: string;
+}
+export interface PrefsView { theme: "system" | "dark" | "light"; activeSection: string; notifications: boolean }
+
+export interface StudioOp { id: string; op: string; level: string; summary: string; requester: string; state: string; args: unknown; createdAt: string; error?: { code: string; message: string } }
+export interface StudioStatus {
+  port: number; error?: string; pairingCode: string; codeExpiresAt: string;
+  sessions: Array<{ id: string; studio: { placeName?: string; placeId?: number; mode?: string }; pluginVersion: string; connectedAt: string }>;
+  ops: StudioOp[]; pluginBundled: boolean; pluginInstalled: boolean; pluginPath: string;
+}
+
+export interface InvokeApi {
+  dashboard(): Promise<Dashboard>;
+  recentProjects(): Promise<string[]>;
+  openProject(): Promise<Dashboard>;
+  openProjectAt(root: string, init: boolean): Promise<Dashboard>;
+  listFiles(rel: string): Promise<{ entries: FileEntryView[]; truncated: boolean }>;
+  readFile(rel: string): Promise<{ content: string; bytes: number; truncated: boolean }>;
+  listAssets(): Promise<AssetRecord[]>;
+  assetThumb(id: string): Promise<string | null>;
+  setApproval(id: string, state: "approved" | "rejected" | "pending"): Promise<AssetRecord>;
+  generate(prompt: string, aspectRatio: string, size: number, count: number): Promise<JobView>;
+  generateModel(prompt: string, targetTriangles: number): Promise<JobView>;
+  modelMesh(id: string): Promise<{ positions: number[]; indices: number[]; truncated: boolean }>;
+  cleanupModel(id: string, targetTriangles: number | null): Promise<AssetRecord>;
+  blender(): Promise<{ found: boolean; path?: string }>;
+  jobs(): Promise<JobView[]>;
+  cancelJob(id: string): Promise<boolean>;
+  events(limit: number): Promise<EventRecord[]>;
+  gatewaySnippets(allow: string): Promise<GatewaySnippets>;
+  probeGateway(): Promise<{ tools: ToolView[]; resources: string[] }>;
+  toolchain(): Promise<ToolchainItem[]>;
+  runQa(): Promise<QaRun>;
+  qaRuns(): Promise<QaRun[]>;
+  runProjectChecks(): Promise<CheckView[]>;
+  listTasks(): Promise<Task[]>;
+  createTask(title: string, description: string): Promise<Task>;
+  taskContext(id: string): Promise<TaskContextView>;
+  forceReleaseTask(id: string): Promise<Task>;
+  uiExample(): Promise<string>;
+  uiValidate(specJson: string): Promise<UiResult>;
+  uiGenerate(specJson: string): Promise<UiResult>;
+  uiSave(name: string, specJson: string, overwrite: boolean): Promise<string[]>;
+  getProfile(): Promise<VisualProfileData>;
+  updateProfile(edit: unknown): Promise<VisualProfileData>;
+  addReference(kind: VisualReference["kind"], tags: string[], note: string): Promise<VisualReference | null>;
+  removeReference(id: string): Promise<VisualProfileData>;
+  refThumb(id: string): Promise<string | null>;
+  providerSettings(): Promise<ProviderSettings>;
+  saveProviderSettings(config: ProviderSettings["config"]): Promise<ProviderSettings>;
+  setApiKey(account: "openai", key: string): Promise<ProviderSettings>;
+  deleteApiKey(account: "openai"): Promise<ProviderSettings>;
+  testProvider(id: string): Promise<{ ok: boolean; message: string }>;
+  appInfo(): Promise<AppInfo>;
+  getPrefs(): Promise<PrefsView>;
+  setPrefs(partial: Partial<PrefsView>): Promise<PrefsView>;
+  installToolchain(): Promise<{ ok: boolean; message: string }>;
+  revealDataDir(): Promise<void>;
+  studioStatus(): Promise<StudioStatus>;
+  studioApprove(id: string): Promise<StudioStatus>;
+  studioDeny(id: string): Promise<StudioStatus>;
+  studioNewCode(): Promise<StudioStatus>;
+  studioInstallPlugin(): Promise<{ ok: boolean; message: string }>;
+}
+
+/** Everything the renderer sees: invoke-style calls plus main→renderer events. */
+export interface OpenForgeApi extends InvokeApi {
+  onNavigate(cb: (section: string) => void): () => void;
+}
+
+export const API_METHODS = [
+  "dashboard", "recentProjects", "openProject", "openProjectAt", "listFiles", "readFile", "listAssets", "assetThumb", "setApproval",
+  "generate", "generateModel", "modelMesh", "cleanupModel", "blender", "jobs", "cancelJob", "events", "gatewaySnippets", "probeGateway",
+  "toolchain", "runQa", "qaRuns", "runProjectChecks", "listTasks", "createTask", "taskContext", "forceReleaseTask",
+  "uiExample", "uiValidate", "uiGenerate", "uiSave", "getProfile", "updateProfile", "addReference", "removeReference", "refThumb",
+  "providerSettings", "saveProviderSettings", "setApiKey", "deleteApiKey", "testProvider",
+  "appInfo", "getPrefs", "setPrefs", "installToolchain", "revealDataDir",
+  "studioStatus", "studioApprove", "studioDeny", "studioNewCode", "studioInstallPlugin",
+] as const satisfies ReadonlyArray<keyof InvokeApi>;

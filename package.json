@@ -1,0 +1,34 @@
+{
+  "name": "openforge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Open-source AI game-development environment (Roblox first). Desktop app + MCP gateway + AI asset studio.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@12.3.4",
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b",
+    "test": "tsc -b && vitest run",
+    "test:watch": "vitest",
+    "gateway": "node servers/gateway/dist/stdio.js"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "5.9.3",
+    "vitest": "^3.2.4",
+    "@openforge/core": "workspace:*",
+    "@openforge/shared-types": "workspace:*",
+    "@openforge/generation-engine": "workspace:*",
+    "@openforge/gateway": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@openforge/ui-builder": "workspace:*",
+    "@openforge/checks": "workspace:*",
+    "@openforge/model-tools": "workspace:*",
+    "@openforge/providers": "workspace:*",
+    "@openforge/bridge": "workspace:*"
+  }
+}

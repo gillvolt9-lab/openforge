@@ -1,0 +1,198 @@
+{
+  "schemaVersion": 1,
+  "root": {
+    "class": "ScreenGui",
+    "name": "ShopGui",
+    "props": {
+      "ResetOnSpawn": false,
+      "ZIndexBehavior": "Sibling"
+    },
+    "children": [
+      {
+        "class": "TextButton",
+        "name": "OpenShop",
+        "props": {
+          "Text": "Shop",
+          "Size": [
+            0,
+            120,
+            0,
+            48
+          ],
+          "Position": [
+            0,
+            16,
+            0.5,
+            0
+          ],
+          "AnchorPoint": [
+            0,
+            0.5
+          ],
+          "BackgroundColor3": "#1D1E22",
+          "TextColor3": "#E3B866",
+          "Font": "GothamBold",
+          "TextSize": 18,
+          "AutoButtonColor": false
+        },
+        "interactions": {
+          "hover": {
+            "BackgroundColor3": "#26282D"
+          },
+          "press": {
+            "BackgroundColor3": "#121316"
+          },
+          "tweenSeconds": 0.15
+        },
+        "onActivated": [
+          {
+            "do": "toggle",
+            "target": "ShopPanel"
+          },
+          {
+            "do": "custom",
+            "name": "shopOpened"
+          }
+        ],
+        "children": [
+          {
+            "class": "UICorner",
+            "name": "OpenShopCorner",
+            "props": {
+              "CornerRadius": [
+                0,
+                8
+              ]
+            }
+          },
+          {
+            "class": "UIStroke",
+            "name": "OpenShopStroke",
+            "props": {
+              "Color": "#D4A24C",
+              "Thickness": 1.5
+            }
+          }
+        ]
+      },
+      {
+        "class": "Frame",
+        "name": "ShopPanel",
+        "props": {
+          "Visible": false,
+          "Size": [
+            0.5,
+            0,
+            0.6,
+            0
+          ],
+          "Position": [
+            0.5,
+            0,
+            0.5,
+            0
+          ],
+          "AnchorPoint": [
+            0.5,
+            0.5
+          ],
+          "BackgroundColor3": "#16171A"
+        },
+        "children": [
+          {
+            "class": "UIAspectRatioConstraint",
+            "name": "PanelAspect",
+            "props": {
+              "AspectRatio": 1.4
+            }
+          },
+          {
+            "class": "UICorner",
+            "name": "PanelCorner",
+            "props": {
+              "CornerRadius": [
+                0,
+                12
+              ]
+            }
+          },
+          {
+            "class": "UIPadding",
+            "name": "PanelPadding",
+            "props": {
+              "PaddingTop": [
+                0,
+                12
+              ],
+              "PaddingLeft": [
+                0,
+                12
+              ],
+              "PaddingRight": [
+                0,
+                12
+              ],
+              "PaddingBottom": [
+                0,
+                12
+              ]
+            }
+          },
+          {
+            "class": "UIListLayout",
+            "name": "PanelList",
+            "props": {
+              "Padding": [
+                0,
+                8
+              ],
+              "SortOrder": "LayoutOrder"
+            }
+          },
+          {
+            "class": "TextLabel",
+            "name": "Title",
+            "props": {
+              "Text": "Black Market",
+              "Size": [
+                1,
+                0,
+                0,
+                32
+              ],
+              "BackgroundTransparency": 1,
+              "TextColor3": "#E6E7EA",
+              "Font": "GothamBold",
+              "TextSize": 20,
+              "TextXAlignment": "Left"
+            }
+          },
+          {
+            "class": "TextButton",
+            "name": "CloseShop",
+            "props": {
+              "Text": "Close",
+              "Size": [
+                1,
+                0,
+                0,
+                44
+              ],
+              "BackgroundColor3": "#26282D",
+              "TextColor3": "#E6E7EA",
+              "LayoutOrder": 9,
+              "TextSize": 16,
+              "Font": "GothamMedium"
+            },
+            "onActivated": [
+              {
+                "do": "hide",
+                "target": "ShopPanel"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
