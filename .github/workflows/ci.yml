@@ -28,3 +28,30 @@ jobs:
       - run: pnpm build
       # Ad-hoc signed, directory only. Without Rojo the Studio plugin is not bundled (a warning is printed).
       - run: pnpm --filter @openforge/desktop package:dir
+  package-windows-linux:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, script: "package:linux", exe: "apps/desktop/release/linux-unpacked/openforge" }
+          - { os: windows-latest, script: "package:win", exe: "apps/desktop/release/win-unpacked/OpenForge.exe" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm --filter @openforge/desktop ${{ matrix.script }}
+      # Launch the packaged app and drive it. Steps needing Luau tools are reported as SKIP.
+      - name: Smoke test the packaged app
+        shell: bash
+        run: |
+          mkdir -p fixture/src && echo 'print(1)' > fixture/src/main.luau
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            OPENFORGE_SMOKE_ARGS="--no-sandbox" xvfb-run -a node scripts/packaged-smoke.mjs ${{ matrix.exe }} fixture smoke-out
+          else
+            node scripts/packaged-smoke.mjs ${{ matrix.exe }} fixture smoke-out
+          fi

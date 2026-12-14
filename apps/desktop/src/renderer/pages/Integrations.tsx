@@ -20,6 +20,10 @@ export function Integrations() {
             <Pill tone={t.found ? "ok" : "idle"}>{t.found ? "found" : "not found"}</Pill>
           </div>))}
       </Panel>
+      <div className="mt-4"><Panel title="Blender add-on">
+        <p className="mb-2 text-ink-300">Inspect and clean up meshes in Blender and send them to this project’s inbox. In Blender: Preferences → Add-ons → Install from Disk, then enable OpenForge.</p>
+        <Button onClick={() => void api.saveBlenderAddon().then((f) => f && setMsg(`Saved ${f}`))}>Save add-on…</Button>
+      </Panel></div>
       <p className="mt-4 text-ink-400">Rojo, Lune and Selene power the project checks; Blender powers 3D cleanup. Nothing here is required to launch OpenForge.</p>
     </Page>
   );

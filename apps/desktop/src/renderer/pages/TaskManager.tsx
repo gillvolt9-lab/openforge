@@ -7,6 +7,7 @@ const tone = (s: string) => (s === "done" ? "ok" : s === "blocked" ? "bad" : s =
 
 export function TaskManager() {
   const tasks = useAsync(() => api.listTasks(), [], 2000);
+  const agents = useAsync(() => api.agentProfiles(), [], 3000);
   const [title, setTitle] = useState("");
   const [desc, setDesc] = useState("");
   const [ctx, setCtx] = useState<TaskContextView>();
@@ -21,6 +22,10 @@ export function TaskManager() {
             <input aria-label="Task title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" className="mb-2 w-full rounded border border-ink-600 bg-ink-950 px-2 py-1.5 outline-none focus:border-gold-500" />
             <textarea aria-label="Task description" value={desc} onChange={(e) => setDesc(e.target.value)} rows={2} placeholder="What needs doing (agents read this)" className="mb-2 w-full resize-none rounded border border-ink-600 bg-ink-950 p-2 outline-none focus:border-gold-500" />
             <Button kind="primary" disabled={!title.trim()} onClick={() => void api.createTask(title, desc).then(() => { setTitle(""); setDesc(""); void tasks.reload(); }).catch(fail)}>Create</Button>
+          </Panel>
+          <Panel title="Registered agents">
+            {!agents.data?.length ? <Empty>No agent has declared capabilities yet (openforge_agent_register).</Empty> : agents.data.map((a) => (
+              <p key={a.name} className="py-0.5">{a.name} <span className="text-ink-400">· {a.capabilities.join(", ")}</span></p>))}
           </Panel>
           <Panel title={`Tasks (${tasks.data?.length ?? 0})`}>
             {!tasks.data?.length ? <Empty>No tasks. Agents can create and claim tasks through the gateway.</Empty> : tasks.data.map((t) => (
@@ -47,6 +52,9 @@ export function TaskManager() {
                   {([["Decisions", h.decisions], ["Files changed", h.filesChanged], ["Validation reported", h.validation], ["Outstanding", h.outstanding]] as const).map(([label, items]) => items.length > 0 && (
                     <div key={label}><p className="text-[11px] uppercase text-ink-400">{label}</p><ul className="list-disc pl-5">{items.map((i, k) => <li key={k}>{i}</li>)}</ul></div>))}
                 </div>))}
+              {ctx.suggestedAgents.length > 0 && <p className="text-ink-300">Suggested for this task: {ctx.suggestedAgents.join(", ")}</p>}
+              <div><p className="text-[11px] uppercase text-ink-400">Timeline</p>{ctx.timeline.map((e, i) => <p key={i} className="text-[12px]"><span className="text-ink-400">{ago(e.ts)}</span> {e.agent} · {e.event}{e.detail ? `: ${e.detail}` : ""}</p>)}</div>
+              {(ctx.task.status === "done" || ctx.task.status === "blocked") && <Button onClick={() => void api.reopenTask(ctx.task.id).then(() => { setCtx(undefined); void tasks.reload(); }).catch(fail)}>Retry (reopen)</Button>}
               {ctx.task.owner && <Button kind="danger" onClick={() => void api.forceReleaseTask(ctx.task.id).then(() => { setCtx(undefined); void tasks.reload(); }).catch(fail)}>Force release (human override)</Button>}
             </div>)}
         </Panel>

@@ -14,10 +14,10 @@ Classes: **VERIFIED** (tested against the real runtime it targets) · **IMPLEMEN
 | Codex connection | VERIFIED (handshake + discovery) | codex-cli 0.175.0 listed 30 tools; in one `codex exec` run the model listed the gateway resources but did not complete a tool call within the time limit |
 | ChatGPT / remote MCP | MISSING | Needs public HTTPS and OAuth 2.1 |
 | Tasks, ownership, file conflicts, handoffs | VERIFIED | Two SDK clients. Identity is self-reported |
-| Agent registry, capability declarations, automatic assignment, retry/cancel, timelines | MISSING | |
+| Agent registry, capability matching, task timeline, retry | VERIFIED | Unit tests; identity and capabilities are self-declared. Matching suggests agents; nothing dispatches work automatically |
 | Studio bridge (pairing, sessions, approvals, verification) | VERIFIED | Real server; fake plugin for failure cases, real plugin code under Lune for behaviour |
 | Studio session scoping | MISSING | Sessions are not tied to a project: any connected gateway can propose changes to any paired Studio (approval still required) |
-| Script-change review | PARTIAL | Approval card shows the proposed source, not a diff against the current script |
+| Script-change review | VERIFIED | Approval card shows a line diff against the script as it is in Studio (diff unit-tested; not exercised against a live Studio) |
 | Studio plugin inside Roblox Studio | VERIFIED | `scripts/studio-live.mjs`: 18/18 operations in real Studio on a blank local place (pairing, typed properties, scripts, stale-write refusal, delete). Undo (Ctrl+Z) and the in-app approval against a live Studio were not exercised |
 | Studio debugger / breakpoints / viewport capture | MISSING | |
 | UI spec → Luau | VERIFIED | Build script ran in a real Studio runtime (detached); runtime interactions not exercised in a running game |
@@ -26,13 +26,14 @@ Classes: **VERIFIED** (tested against the real runtime it targets) · **IMPLEMEN
 | Luau type checking | MISSING | |
 | Image generation: mock | MOCKED | Synthetic gradients, labelled everywhere |
 | Image generation: OpenAI, ComfyUI | MOCKED | Adapters tested against local fake servers only; no key, no ComfyUI |
-| Reference-image conditioning, variations, regenerate, export button | MISSING | |
+| Variations, export | IMPLEMENTED | New-seed variation and export from the library. Reference-image conditioning: MISSING |
 | Visual profile | VERIFIED | Local logic; providers receive it as prompt text only |
-| Asset library | PARTIAL | List, search, approve, provenance, derived versions. No tags UI, import, export, dedupe or usage tracking |
+| Asset library | VERIFIED | Search, category/approval filters, tags, import, export without overwrite, duplicate detection, provenance, versions. Usage tracking MISSING |
 | 3D generation | MOCKED | Placeholder boxes |
 | GLB inspection, Blender cleanup | VERIFIED | Real Blender 5.3 |
-| Blender add-on | MISSING | Headless scripts only |
-| Object / Scene / Animation builders | MISSING | No nav entries, so no empty screens |
+| Blender add-on | VERIFIED | Real Blender 5.3 headless: inspect, cleanup/decimate, send to project inbox; app imports it. The sidebar panel was not clicked by hand |
+| Scene/Object builder | VERIFIED (Lune) | Generated code builds the right instances under `@lune/roblox`; not run in real Studio. No drag gizmos, meshes or terrain |
+| Animation builder | VERIFIED (Lune) | Builds a real KeyframeSequence (R15/R6); not played or published in Studio. Preview is an approximate stick figure |
 | Audio, texture/PBR, character, animation generation | MISSING | |
 | API keys in macOS Keychain | IMPLEMENTED | Read path tested; write path not run (would modify your Keychain) |
 | Spend limits, usage ledger | MOCKED | Against fake provider responses with user-set prices |

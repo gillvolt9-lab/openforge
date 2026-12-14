@@ -46,7 +46,7 @@ describe("desktop preferences", () => {
     expect(fs.readdirSync(dir).some((f) => f.startsWith("desktop.json.corrupt-"))).toBe(true);
   });
   it("knows every navigation section and rejects unknown ones (deep links)", () => {
-    expect(SECTIONS).toHaveLength(15);
+    expect(SECTIONS).toHaveLength(17);
     expect(isSection("settings")).toBe(true);
     expect(isSection("../../etc")).toBe(false);
   });

@@ -7,10 +7,12 @@ Open-source AI game-development environment, **Roblox first**: a desktop app, an
 > **Status: v0.2 pre-release.** Useful today for: giving coding agents safe, audited access to a Roblox project; validating and generating Roblox UI (verified in a real Studio runtime); running real Luau/Rojo checks; inspecting and cleaning 3D models with Blender; coordinating several agents on tasks with structured handoffs; and project-scoped visual profiles. **The generation providers are not battle-tested: the only provider that has run against anything real is the mock (synthetic placeholders, not AI). The OpenAI and ComfyUI adapters are implemented to vendor docs and tested against local fakes only.** Full ledger: [docs/COMPLETION_REPORT.md](docs/COMPLETION_REPORT.md).
 
 ## What works
-- **macOS app** (arm64, ad-hoc signed): `OpenForge.app` + DMG, tested as a packaged app. See [macOS release](docs/MACOS_RELEASE.md).
-- **MCP gateway** for any agent: project tools, permissions, audit log, tasks and handoffs, visual profile, UI generation, Luau/Rojo checks, 3D inspection, and Roblox Studio tools.
-- **Roblox Studio bridge + plugin**: agents propose changes, you approve them in the app, results are read back. The plugin has been verified in real Studio. See [plugin guide](docs/ROBLOX_PLUGIN.md).
-- **AI Studio and asset library** behind a provider abstraction. Only the mock has produced output; the OpenAI and ComfyUI adapters are untested against the real services.
+- **Desktop app**: macOS `.app`/DMG (tested as a packaged app, see [macOS release](docs/MACOS_RELEASE.md)); Windows and Linux builds are produced and smoke-tested in CI.
+- **MCP gateway** for any agent: project tools, permissions, audit log, tasks, handoffs, agent registry, visual profile, UI/scene/animation generation, Luau/Rojo checks, 3D inspection and Roblox Studio tools.
+- **Roblox Studio bridge + plugin**: agents propose changes, you approve them (with a script diff), results are read back. See [plugin guide](docs/ROBLOX_PLUGIN.md).
+- **Builders**: UI, scene/object and animation builders that generate Luau.
+- **Asset library**: generate, import, tag, approve, vary and export; Blender add-on and headless cleanup.
+- **AI Studio** behind a provider abstraction. **Only the mock provider has produced output**; the OpenAI and ComfyUI adapters are untested against the real services.
 
 The exact state of every feature (verified, mocked, missing, blocked) is in [docs/STATUS.md](docs/STATUS.md).
 

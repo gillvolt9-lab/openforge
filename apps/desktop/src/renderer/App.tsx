@@ -13,6 +13,8 @@ import { ChangeReview } from "./pages/ChangeReview";
 import { QaCenter } from "./pages/QaCenter";
 import { Settings } from "./pages/Settings";
 import { RobloxStudio } from "./pages/RobloxStudio";
+import { SceneBuilder } from "./pages/SceneBuilder";
+import { AnimationBuilder } from "./pages/AnimationBuilder";
 import { UiBuilder } from "./pages/UiBuilder";
 import { Builder3D } from "./pages/Builder3D";
 import { TaskManager } from "./pages/TaskManager";
@@ -28,6 +30,8 @@ const NAV: NavItem[] = [
   { id: "assets", label: "Asset Library", render: () => <AssetLibrary /> },
   { id: "ui", label: "UI Builder", render: () => <UiBuilder /> },
   { id: "3d", label: "3D Builder", render: () => <Builder3D /> },
+  { id: "scene", label: "Scene Builder", render: () => <SceneBuilder /> },
+  { id: "animation", label: "Animation Builder", render: () => <AnimationBuilder /> },
   { id: "roblox", label: "Roblox Studio", render: () => <RobloxStudio /> },
   { id: "mcp", label: "MCP Servers", render: () => <McpServers /> },
   { id: "integrations", label: "Integrations", render: () => <Integrations /> },

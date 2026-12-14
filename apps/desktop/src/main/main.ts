@@ -114,6 +114,28 @@ function buildHandlers(): InvokeApi {
       return service.installToolchain();
     },
     revealDataDir: async () => { fs.mkdirSync(dataDir, { recursive: true }); void shell.openPath(dataDir); },
+    setTags: (id, tags) => service.setTags(String(id), tags.map(String)),
+    importAssets: async () => {
+      const r = await dialog.showOpenDialog(mainWindow!, { title: "Import assets", properties: ["openFile", "multiSelections"], filters: [{ name: "Assets", extensions: ["png", "jpg", "jpeg", "webp", "glb", "gltf", "obj", "fbx", "mp3", "ogg", "wav"] }] });
+      return r.canceled ? { imported: 0, duplicates: 0, errors: [] } : service.importFiles(r.filePaths);
+    },
+    exportAsset: async (id) => {
+      const r = await dialog.showOpenDialog(mainWindow!, { title: "Export to folder", properties: ["openDirectory", "createDirectory"] });
+      return r.canceled || !r.filePaths[0] ? null : service.exportAsset(String(id), r.filePaths[0]);
+    },
+    regenerate: (id) => service.regenerate(String(id)),
+    buildGenerate: (k, j) => service.buildGenerate(k === "animation" ? "animation" : "scene", String(j)),
+    buildSave: (k, n, j, o) => service.buildSave(k, String(n), String(j), Boolean(o)),
+    reopenTask: (id) => service.reopenTask(String(id)),
+    agentProfiles: () => service.agentProfiles(),
+    studioScriptSource: (id) => studio.scriptSource(String(id)),
+    importInbox: () => service.importInbox(),
+    saveBlenderAddon: async () => {
+      const r = await dialog.showSaveDialog(mainWindow!, { title: "Save the OpenForge Blender add-on", defaultPath: "openforge.py" });
+      if (r.canceled || !r.filePath) return null;
+      fs.copyFileSync(path.join(outDir, "resources/blender/openforge.py"), r.filePath);
+      return r.filePath;
+    },
     studioStatus: async () => studio.status(),
     studioApprove: async (id) => { studio.approve(String(id)); return studio.status(); },
     studioDeny: async (id) => { studio.deny(String(id)); return studio.status(); },

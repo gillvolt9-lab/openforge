@@ -103,3 +103,29 @@ describe("handoff between two MCP agents", () => {
     expect(claimed.body.owner).toBe("codex");
   });
 });
+
+describe("agent registry, timeline, retry", () => {
+  it("suggests capable agents, records a timeline and reopens finished work", () => {
+    const s = new TaskStore(Project.open(tmpDir(), { init: true }));
+    s.registerAgent("codex", ["Luau", "review"]);
+    s.registerAgent("claude-code", ["luau", "ui"]);
+    s.registerAgent("codex", ["luau"]); // re-registering replaces
+    const t = s.create({ title: "HUD", requires: ["luau", "UI"] });
+    expect(s.contextFor(t.id).suggestedAgents).toEqual(["claude-code"]);
+    s.claim(t.id, "claude-code");
+    expect(() => s.reopen(t.id, "codex")).toThrow(/done or blocked/);
+    s.setStatus(t.id, "claude-code", "done");
+    expect(s.reopen(t.id, "codex", "tests failed")).toMatchObject({ status: "open", owner: null });
+    expect(s.timeline(t.id).map((e) => e.event)).toEqual(["created", "claimed", "status: done", "reopened"]);
+  });
+  it("migrates a database created before capability matching", async () => {
+    const { DatabaseSync } = await import("node:sqlite");
+    const root = tmpDir();
+    Project.open(root, { init: true });
+    const old = new DatabaseSync(path.join(root, ".openforge", "tasks.sqlite"));
+    old.exec("CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL, status TEXT NOT NULL, owner TEXT, files TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL, updated_at TEXT NOT NULL); INSERT INTO tasks VALUES ('5f6b1f0e-0000-4000-8000-000000000000','Old','','open',NULL,'[]','2026-01-01','2026-01-01')");
+    old.close();
+    const s = new TaskStore(Project.open(root));
+    expect(s.list()[0]).toMatchObject({ title: "Old", requires: [] });
+  });
+});

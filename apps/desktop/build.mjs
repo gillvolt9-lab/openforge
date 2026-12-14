@@ -38,6 +38,9 @@ try {
 } catch (e) {
   console.warn(`WARNING: Studio plugin not bundled (rojo failed: ${e.message.split("\n")[0]})`);
 }
+// The Blender add-on is one file; Blender installs a .py directly.
+fs.mkdirSync(r("out/resources/blender"), { recursive: true });
+fs.copyFileSync(path.join(repo, "integrations/blender-addon/openforge/__init__.py"), r("out/resources/blender/openforge.py"));
 await viteBuild({ configFile: r("vite.config.ts"), logLevel: "warning" });
 // Licence notices for every third-party package actually bundled (renderer deps listed explicitly).
 const roots = new Set();

@@ -44,6 +44,7 @@ export const AssetRecord = z.object({
   version: z.number().int().positive(),
   license: z.object({ name: z.string(), notes: z.string().optional() }),
   approval: ApprovalState,
+  tags: z.array(z.string().min(1).max(40)).max(30).default([]),
   /** Asset this one was derived from (e.g. a Blender cleanup of a generated model). */
   derivedFrom: z.string().optional(),
   /** Geometry facts measured from the file itself (3D assets). */
@@ -131,6 +132,8 @@ export const Task = z.object({
   owner: z.string().nullable(),
   /** Project-relative paths this task has claimed (used for conflict detection). */
   claimedFiles: z.array(z.string()),
+  /** Capabilities the task needs, matched against registered agents. */
+  requires: z.array(z.string()).default([]),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -186,3 +189,11 @@ export const VisualProfileData = z.object({
 export type VisualProfileData = z.infer<typeof VisualProfileData>;
 export const VisualProfileEdit = VisualProfileData.omit({ schemaVersion: true, version: true, updatedAt: true, references: true }).partial();
 export type VisualProfileEdit = z.infer<typeof VisualProfileEdit>;
+
+export const AgentProfile = z.object({
+  name: z.string(),
+  capabilities: z.array(z.string().min(1).max(40)).max(30),
+  registeredAt: z.string(),
+});
+export type AgentProfile = z.infer<typeof AgentProfile>;
+export interface TaskEvent { ts: string; agent: string; event: string; detail?: string }

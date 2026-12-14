@@ -9,7 +9,7 @@ import { runChecks } from "@openforge/checks";
 import { BridgeClient, BridgeError, OPS, type OpRecord } from "@openforge/bridge";
 import { openforgeHome } from "@openforge/providers";
 import { blenderCleanup, findBlender, inspectGlb } from "@openforge/model-tools";
-import { generateLuau, lintSpec, validateSpec } from "@openforge/ui-builder";
+import { generateAnimation, generateLuau, generateScene, lintSpec, validateSpec } from "@openforge/ui-builder";
 import { PathError, TaskError, type EventLog, type PermissionPolicy, type Project, type TaskStore, type UsageLedger, type VisualProfile } from "@openforge/core";
 import { AssetStore, type GenerationEngine } from "@openforge/generation-engine";
 
@@ -112,6 +112,20 @@ export function createGateway(deps: GatewayDeps): McpServer {
     inputSchema: {},
     annotations: { readOnlyHint: true },
   }, () => guarded("openforge_list_assets", "read", {}, () => store.list()));
+
+  server.registerTool("openforge_import_asset", {
+    title: "Import a file into the asset library",
+    description: "Import an image, 3D model or audio file that is already inside the project into the asset library (pending approval). Identical files are not duplicated.",
+    inputSchema: { path: z.string().min(1), tags: z.array(z.string().max(40)).max(30).default([]), licence: z.string().max(100).optional() },
+  }, (a) => guarded("openforge_import_asset", "modify", a, () => {
+    const file = project.resolve(a.path);
+    return store.importFile(fs.readFileSync(file), file, { tags: a.tags, licence: a.licence });
+  }, (r) => store.verify(r.asset)));
+
+  server.registerTool("openforge_tag_asset", {
+    title: "Set asset tags", description: "Replace the tags of a library asset.",
+    inputSchema: { assetId: z.string().uuid(), tags: z.array(z.string().max(40)).max(30) },
+  }, (a) => guarded("openforge_tag_asset", "modify", a, () => store.setTags(a.assetId, a.tags)));
 
   server.registerTool("openforge_list_providers", {
     title: "List generation providers",
@@ -245,6 +259,18 @@ export function createGateway(deps: GatewayDeps): McpServer {
   }, (r) => r.written.every((w) => fs.existsSync(project.resolve(w)))));
 
 
+  server.registerTool("openforge_scene_generate", {
+    title: "Generate Luau for a scene",
+    description: "Turn a scene spec into Luau that builds one Model in Workspace (run in Studio, e.g. via execute_luau). Spec: {schemaVersion:1, name, lighting?:{clockTime,brightness,ambient,outdoorAmbient}, nodes:[{class: Part|WedgePart|SpawnLocation|Model|Folder|PointLight|SpotLight, name, position?:[x,y,z], rotation?:[deg x,y,z], size?:[x,y,z], color?:'#RRGGBB', material?, shape?: Block|Ball|Cylinder, transparency?, anchored?, canCollide?, brightness?, range?, children?}]}. Lights must be children of parts. Does not touch Studio.",
+    inputSchema: { spec: z.unknown() }, annotations: { readOnlyHint: true },
+  }, (a) => guarded("openforge_scene_generate", "read", a, () => generateScene(a.spec)));
+
+  server.registerTool("openforge_animation_generate", {
+    title: "Generate Luau for an animation",
+    description: "Turn an animation spec into Luau that creates a KeyframeSequence in ServerStorage/OpenForgeAnimations (the user publishes it from Studio's Animation Editor). Spec: {schemaVersion:1, name, rig: R15|R6, loop?, priority?, keyframes:[{time, poses:{BodyPartName:{position?:[x,y,z], rotation?:[deg]}}}]} with strictly increasing times.",
+    inputSchema: { spec: z.unknown() }, annotations: { readOnlyHint: true },
+  }, (a) => guarded("openforge_animation_generate", "read", a, () => generateAnimation(a.spec)));
+
   // ---------- Roblox Studio (through the OpenForge Desktop bridge) ----------
   const bridge = new BridgeClient(openforgeHome());
   const opList = (level: PermissionLevel) => Object.entries(OPS).filter(([, o]) => o.level === level).map(([n]) => n);
@@ -294,8 +320,22 @@ export function createGateway(deps: GatewayDeps): McpServer {
 
   server.registerTool("openforge_task_create", {
     title: "Create task", description: "Create an unowned task.",
-    inputSchema: { title: z.string().min(1).max(200), description: z.string().max(4000).default("") },
-  }, (a) => guarded("openforge_task_create", "modify", a, () => tasks.create(a)));
+    inputSchema: { title: z.string().min(1).max(200), description: z.string().max(4000).default(""), requires: z.array(z.string().max(40)).max(20).default([]) },
+  }, (a) => guarded("openforge_task_create", "modify", a, () => tasks.create(a, currentActor())));
+
+  server.registerTool("openforge_agent_register", {
+    title: "Declare your capabilities", description: "Register this agent's capabilities (e.g. luau, ui, 3d, review) so tasks can suggest suitable agents. Self-declared, not verified.",
+    inputSchema: { capabilities: z.array(z.string().min(1).max(40)).max(30) },
+  }, (a) => guarded("openforge_agent_register", "modify", a, () => tasks.registerAgent(currentActor(), a.capabilities)));
+
+  server.registerTool("openforge_agent_list", {
+    title: "Registered agents", description: "List agents that declared capabilities for this project.", inputSchema: {}, annotations: { readOnlyHint: true },
+  }, () => guarded("openforge_agent_list", "read", {}, () => tasks.agents()));
+
+  server.registerTool("openforge_task_reopen", {
+    title: "Retry a task", description: "Put a done or blocked task back to open so it can be claimed again.",
+    inputSchema: { taskId: TaskId, reason: z.string().max(1000).default("") },
+  }, (a) => guarded("openforge_task_reopen", "modify", a, () => tasks.reopen(a.taskId, currentActor(), a.reason)));
 
   server.registerTool("openforge_task_claim", {
     title: "Claim task",

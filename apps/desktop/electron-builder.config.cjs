@@ -35,6 +35,9 @@ module.exports = {
     notarize,
     extendInfo: { LSApplicationCategoryType: "public.app-category.developer-tools", NSHumanReadableCopyright: "Copyright © 2026 OpenForge contributors" },
   },
+  // Windows and Linux builds are unsigned.
+  win: { target: [{ target: "nsis", arch: ["x64"] }, { target: "zip", arch: ["x64"] }], icon: "build/icon.png" },
+  linux: { target: [{ target: "AppImage", arch: ["x64"] }, { target: "tar.gz", arch: ["x64"] }], icon: "build/icon.png", category: "Development", executableName: "openforge" },
   protocols: [{ name: "OpenForge", schemes: ["openforge"] }],
   dmg: { title: "OpenForge ${version}", sign: false },
   artifactName: "${productName}-${version}-${arch}.${ext}",

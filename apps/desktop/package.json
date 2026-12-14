@@ -11,7 +11,9 @@
     "start": "electron .",
     "typecheck": "tsc --noEmit",
     "package": "node build.mjs && electron-builder --mac --arm64 --config electron-builder.config.cjs",
-    "package:dir": "node build.mjs && electron-builder --mac --arm64 --dir --config electron-builder.config.cjs"
+    "package:dir": "node build.mjs && electron-builder --mac --arm64 --dir --config electron-builder.config.cjs",
+    "package:win": "node build.mjs && electron-builder --win --x64 --config electron-builder.config.cjs",
+    "package:linux": "node build.mjs && electron-builder --linux --x64 --config electron-builder.config.cjs"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

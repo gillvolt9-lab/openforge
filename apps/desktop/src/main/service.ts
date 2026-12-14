@@ -10,7 +10,7 @@ import { buildWorkspace, type Workspace } from "@openforge/gateway";
 import { blenderCleanup, extractMesh, findBlender } from "@openforge/model-tools";
 import { toolchainDir, toolEnv } from "@openforge/checks";
 import { defaultCredentialStore, loadProviderConfig, openforgeHome, saveProviderConfig, ProviderConfigFile } from "@openforge/providers";
-import { generateLuau, lintSpec, validateSpec } from "@openforge/ui-builder";
+import { generateAnimation, generateLuau, generateScene, lintSpec, validateSpec } from "@openforge/ui-builder";
 import type { Job } from "@openforge/generation-engine";
 import type { VisualReference } from "@openforge/shared-types";
 import { PrefsStore } from "./prefs.js";
@@ -186,6 +186,43 @@ export class Service {
     return this.audit(ws, "asset.setApproval", "modify", { id, state }, () => ws.store.setApproval(id, state));
   }
 
+  async setTags(id: string, tags: string[]) {
+    const ws = await this.need();
+    return this.audit(ws, "asset.setTags", "modify", { id, tags }, () => ws.store.setTags(id, tags));
+  }
+  /** `files` come from the native open dialog. Inbox files (from the Blender add-on) use the same path. */
+  async importFiles(files: string[]) {
+    const ws = await this.need();
+    return this.audit(ws, "asset.import", "modify", { count: files.length }, () => {
+      const out = { imported: 0, duplicates: 0, errors: [] as string[] };
+      for (const f of files) {
+        try { if (ws.store.importFile(fs.readFileSync(f), f).duplicate) out.duplicates++; else out.imported++; }
+        catch (e) { out.errors.push(`${path.basename(f)}: ${(e as Error).message}`); }
+      }
+      return out;
+    });
+  }
+  /** Files the Blender add-on placed in .openforge/inbox. Re-importing is harmless: identical files are skipped. */
+  async importInbox() {
+    const ws = await this.need();
+    const inbox = ws.project.resolve(".openforge/inbox");
+    return this.importFiles(fs.existsSync(inbox) ? fs.readdirSync(inbox).map((f) => path.join(inbox, f)) : []);
+  }
+  async exportAsset(id: string, destDir: string) {
+    const ws = await this.need();
+    return this.audit(ws, "asset.export", "modify", { id, destDir }, () => ws.store.exportTo(id, destDir));
+  }
+  /** Same prompt, new seed: a variation of an existing generated asset. */
+  async regenerate(id: string): Promise<JobView> {
+    const ws = await this.need();
+    const rec = ws.store.get(id);
+    if (!rec || rec.provider === "import" || rec.derivedFrom) throw new Error("Only directly generated assets can be regenerated.");
+    const seed = Math.floor(Math.random() * 2 ** 31);
+    const args = { prompt: rec.prompt, seed };
+    const job = rec.category === "model3d" ? ws.engine.submitModel(args) : ws.engine.submitImage({ ...args, size: Math.max(rec.width ?? 512, rec.height ?? 512) });
+    return this.track(ws, "generate.variation", { assetId: id, seed }, job);
+  }
+
   async generate(prompt: string, aspectRatio: string, size: number, count: number): Promise<JobView> {
     const ws = await this.need();
     const args = { prompt, aspectRatio, size, count };
@@ -333,6 +370,12 @@ export class Service {
     return this.audit(ws, "task.forceRelease", "modify", { id }, () => ws.tasks.forceRelease(id));
   }
 
+  async reopenTask(id: string) {
+    const ws = await this.need();
+    return this.audit(ws, "task.reopen", "modify", { id }, () => ws.tasks.reopen(id, ACTOR));
+  }
+  agentProfiles = async () => (await this.need()).tasks.agents();
+
   // ---- UI builder ----
   async uiExample(): Promise<string> {
     const candidates = [path.join(this.env.outDir, "resources/examples/shop-ui.spec.json"), this.repoRoot && path.join(this.repoRoot, "examples/shop-ui.spec.json")];
@@ -362,6 +405,32 @@ export class Service {
       if (g.runtimeScript) files["runtime.client.luau"] = g.runtimeScript;
       const written: string[] = [];
       for (const [ext, body] of Object.entries(files)) { const t = ws.project.resolve(rel(ext)); fs.writeFileSync(`${t}.tmp`, body); fs.renameSync(`${t}.tmp`, t); written.push(rel(ext)); }
+      return written;
+    }, (w) => w.every((f) => fs.existsSync(ws.project.resolve(f))));
+  }
+
+  // ---- scene & animation builders ----
+  private buildScript(kind: "scene" | "animation", specJson: string): { script: string; warnings: string[] } {
+    const spec = this.parseSpec(specJson);
+    if (kind === "scene") return generateScene(spec);
+    return { script: generateAnimation(spec).script, warnings: [] };
+  }
+  async buildGenerate(kind: "scene" | "animation", specJson: string) {
+    try { return { ok: true, ...this.buildScript(kind, specJson) }; } catch (e) { return { ok: false, error: (e as Error).message }; }
+  }
+  async buildSave(kind: "scene" | "animation", name: string, specJson: string, overwrite: boolean): Promise<string[]> {
+    const ws = await this.need();
+    if (kind !== "scene" && kind !== "animation") throw new Error("Unknown builder.");
+    if (!/^[A-Za-z][A-Za-z0-9_-]{0,50}$/.test(name)) throw new Error("Name must start with a letter and use letters, digits, _ or -.");
+    return this.audit(ws, `${kind}.save`, "modify", { name, overwrite }, () => {
+      const { script } = this.buildScript(kind, specJson);
+      const rel = (ext: string) => `.openforge/${kind}/${name}.${ext}`;
+      const target = ws.project.resolve(rel("spec.json"));
+      if (fs.existsSync(target) && !overwrite) throw new Error(`${rel("spec.json")} already exists. Tick "overwrite" to replace it.`);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      const written = [rel("spec.json"), rel("build.luau")];
+      fs.writeFileSync(target, specJson);
+      fs.writeFileSync(ws.project.resolve(rel("build.luau")), script);
       return written;
     }, (w) => w.every((f) => fs.existsSync(ws.project.resolve(f))));
   }

@@ -20,7 +20,7 @@ Read hierarchy, properties, selection, scripts and output. Create (allow-listed 
 ## Security
 Loopback only. Pairing code (8 characters, 10 minutes, five wrong tries locks for a minute) → per-session token held in memory. Agents use a different token and cannot approve: approval exists only in the desktop UI. A program running as your own user could read `~/.openforge/bridge.json` and *propose* changes; they still wait for your approval.
 
-Studio sessions are **not scoped to a project**: an agent connected to any project can propose changes to any paired Studio. Read the requester and place before approving. The approval card shows proposed script source, not a diff.
+Studio sessions are **not scoped to a project**: an agent connected to any project can propose changes to any paired Studio. Read the requester and place before approving. Script writes show a line diff against the current script.
 
 ## Troubleshooting
 "Cannot reach OpenForge": the desktop app must be running; check the port; allow the plugin's HTTP permission (Plugins → Manage Plugins). "Session ended": pair again with a new code. "matches N siblings": rename duplicates so the path is unique.

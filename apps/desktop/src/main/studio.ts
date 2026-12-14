@@ -52,6 +52,14 @@ export class StudioHost {
       pluginBundled: fs.existsSync(this.bundledPlugin()), pluginInstalled: fs.existsSync(this.installedPluginPath()), pluginPath: this.installedPluginPath(),
     };
   }
+  /** Current source of the script a pending write targets, so the user can review a before/after. */
+  async scriptSource(opId: string): Promise<string | null> {
+    const op = this.hub.get(opId);
+    if (!op || op.op !== "script.write") return null;
+    const read = this.hub.submit({ op: "script.read", args: { path: (op.args as { path: string }).path }, requester: "desktop-user", sessionId: op.sessionId });
+    const done = await this.hub.settle(read.id, 5000);
+    return done.state === "executed" ? (done.result as { source: string }).source : null;
+  }
   approve = (id: string) => void this.hub.approve(id);
   deny = (id: string) => void this.hub.deny(id);
   newCode = () => void this.hub.rotatePairingCode();

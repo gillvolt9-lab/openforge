@@ -12,9 +12,9 @@ Ordering follows dependencies: contracts → gateway → providers → assets �
 | M5 | Asset library + processing | M4 | Search, tags, versioning, dedupe, usage tracking; validation per format | **Partial** — list/search box, approve/reject, provenance, derived versions, PNG/GLB validation. No tags UI, dedupe, or usage tracking |
 | M6 | Roblox Studio bridge | M2 | Bridge, plugin, approvals, round-trip tests | **Partial** — bridge verified; plugin tested under Lune, never loaded in Studio |
 | M7 | Luau + QA integrations | M6 | Selene/Lune/type-check run and results shown | **Done** for Lune syntax, Selene, Rojo build (real tools, in MCP and desktop). Luau type-check (luau-analyze) and Studio-side checks not done |
-| M8 | Desktop app complete | M2–M7 | All sections functional | **Done for the 15 current sections**; object/scene/animation builders do not exist |
+| M8 | Desktop app complete | M2–M7 | All sections functional | **Done** — 17 sections |
 | M9 | Functional UI Builder | M6 | UI spec → real instances in Studio | **Done for generation + validation + preview**; applying to Studio is via the official MCP, not built in |
-| M10 | 3D generation + Blender | M4, M5 | Provider + GLB inspection + Blender add-on | **Partial** — 3D provider interface (mock only), GLB inspection/preview, real headless Blender cleanup. No real 3D provider, no Blender add-on |
+| M10 | 3D generation + Blender | M4, M5 | Provider + GLB inspection + Blender add-on | **Partial** — add-on and cleanup verified in real Blender; the 3D generation provider is still a mock |
 | M11 | Audio, textures, animation | M4 | Provider adapters + licence tracking | Not started |
 | M12 | Handoffs, task ownership | M3 | Structured handoff record consumed by a second agent; conflict detection | **Done** (tested with two MCP clients). Agent identity is self-reported |
 | M13 | Security hardening | all | Approval UI, OAuth for remote, tamper-evident log, keychain, fuzzing, dependency/licence audit | Not started |

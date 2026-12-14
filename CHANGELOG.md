@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 final additions
+- Scene/object builder and animation builder (desktop + `openforge_scene_generate` / `openforge_animation_generate`).
+- Asset tags, import, export, duplicate detection and variations; Blender add-on.
+- Script diff on approval; agent registry, task timeline and retry.
+- Windows and Linux packages with a packaged-app smoke test in CI.
+
 ## 0.2.0 additions (2026-12-13)
 - Packaged macOS app (arm64): icon, menus, window/settings persistence, notifications, crash logs, DMG/ZIP, licence notices.
 - Roblox Studio bridge, plugin and `openforge_studio_*` tools with human approval and read-back verification.

@@ -5,7 +5,7 @@ import { Button, Empty, Page, Panel, Pill, useAsync } from "../ui";
 type Mesh = { positions: number[]; indices: number[]; truncated: boolean };
 
 /** Orthographic wireframe preview drawn on a canvas; drag to rotate. No textures or lighting. */
-function Wireframe({ mesh }: { mesh: Mesh }) {
+export function Wireframe({ mesh }: { mesh: Mesh }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [rot, setRot] = useState({ x: -0.5, y: 0.7 });
   const drag = useRef<{ x: number; y: number } | null>(null);

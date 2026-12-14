@@ -21,7 +21,7 @@ export interface ProviderSettings {
   providers: ProviderCapabilities[];
   usageTodayUsd: number;
 }
-export interface TaskContextView { note: string; task: Task; handoffs: Handoff[]; projectRules: string; conflicts: Array<{ path: string; taskId: string; taskTitle: string; owner: string | null }> }
+export interface TaskContextView { note: string; task: Task; handoffs: Handoff[]; projectRules: string; conflicts: Array<{ path: string; taskId: string; taskTitle: string; owner: string | null }>; timeline: Array<{ ts: string; agent: string; event: string; detail?: string }>; suggestedAgents: string[] }
 
 export interface Dashboard {
   project: ProjectManifest | null; root: string | null;
@@ -95,6 +95,17 @@ export interface InvokeApi {
   setPrefs(partial: Partial<PrefsView>): Promise<PrefsView>;
   installToolchain(): Promise<{ ok: boolean; message: string }>;
   revealDataDir(): Promise<void>;
+  saveBlenderAddon(): Promise<string | null>;
+  importInbox(): Promise<{ imported: number; duplicates: number; errors: string[] }>;
+  reopenTask(id: string): Promise<Task>;
+  agentProfiles(): Promise<Array<{ name: string; capabilities: string[] }>>;
+  studioScriptSource(opId: string): Promise<string | null>;
+  buildGenerate(kind: "scene" | "animation", specJson: string): Promise<{ ok: boolean; error?: string; script?: string; warnings?: string[] }>;
+  buildSave(kind: "scene" | "animation", name: string, specJson: string, overwrite: boolean): Promise<string[]>;
+  setTags(id: string, tags: string[]): Promise<AssetRecord>;
+  importAssets(): Promise<{ imported: number; duplicates: number; errors: string[] }>;
+  exportAsset(id: string): Promise<string | null>;
+  regenerate(id: string): Promise<JobView>;
   studioStatus(): Promise<StudioStatus>;
   studioApprove(id: string): Promise<StudioStatus>;
   studioDeny(id: string): Promise<StudioStatus>;
@@ -113,6 +124,6 @@ export const API_METHODS = [
   "toolchain", "runQa", "qaRuns", "runProjectChecks", "listTasks", "createTask", "taskContext", "forceReleaseTask",
   "uiExample", "uiValidate", "uiGenerate", "uiSave", "getProfile", "updateProfile", "addReference", "removeReference", "refThumb",
   "providerSettings", "saveProviderSettings", "setApiKey", "deleteApiKey", "testProvider",
-  "appInfo", "getPrefs", "setPrefs", "installToolchain", "revealDataDir",
+  "appInfo", "getPrefs", "setPrefs", "installToolchain", "revealDataDir", "saveBlenderAddon", "importInbox", "reopenTask", "agentProfiles", "studioScriptSource", "buildGenerate", "buildSave", "setTags", "importAssets", "exportAsset", "regenerate",
   "studioStatus", "studioApprove", "studioDeny", "studioNewCode", "studioInstallPlugin",
 ] as const satisfies ReadonlyArray<keyof InvokeApi>;

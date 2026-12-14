@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { AssetRecord, type ApprovalState } from "@openforge/shared-types";
+import { AssetRecord, type ApprovalState, type AssetCategory } from "@openforge/shared-types";
 import type { Project } from "@openforge/core";
 import { OPENFORGE_DIR } from "@openforge/core";
 import type { GeneratedFile } from "./provider.js";
@@ -43,7 +43,7 @@ export class AssetStore {
       format: file.format, sha256: crypto.createHash("sha256").update(file.data).digest("hex"),
       bytes: file.data.length, width, height,
       provider: meta.provider, model: file.model, synthetic: meta.synthetic, prompt: meta.prompt,
-      version: meta.version ?? 1, derivedFrom: meta.derivedFrom, license: file.license, geometry, profileVersion: meta.profileVersion, promptSent: meta.promptSent, approval: "pending", createdAt: new Date().toISOString(),
+      version: meta.version ?? 1, derivedFrom: meta.derivedFrom, license: file.license, geometry, profileVersion: meta.profileVersion, promptSent: meta.promptSent, approval: "pending", tags: [], createdAt: new Date().toISOString(),
     });
     fs.writeFileSync(path.join(this.dir(id), "asset.json"), JSON.stringify(record, null, 2) + "\n");
     return record;
@@ -78,11 +78,51 @@ export class AssetStore {
     return fs.existsSync(f) && crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex") === record.sha256;
   }
 
+  private save(rec: AssetRecord): AssetRecord {
+    fs.writeFileSync(path.join(this.dir(rec.id), "asset.json"), JSON.stringify(rec, null, 2) + "\n");
+    return rec;
+  }
+
+  setTags(id: string, tags: string[]): AssetRecord {
+    const rec = this.get(id);
+    if (!rec) throw new Error(`Unknown asset: ${id}`);
+    return this.save(AssetRecord.parse({ ...rec, tags: [...new Set(tags.map((t) => t.trim().toLowerCase()).filter(Boolean))] }));
+  }
+
+  /** Bring an existing file into the library. An identical file already there is returned instead of copied. */
+  importFile(data: Uint8Array, filename: string, opts: { tags?: string[]; licence?: string } = {}): { asset: AssetRecord; duplicate: boolean } {
+    const format = path.extname(filename).slice(1).toLowerCase();
+    const category: AssetCategory | undefined = /^(png|jpe?g|webp)$/.test(format) ? "image" : /^(glb|gltf|obj|fbx)$/.test(format) ? "model3d" : /^(mp3|ogg|wav)$/.test(format) ? "audio" : undefined;
+    if (!category) throw new Error(`Unsupported file type: .${format}`);
+    if (data.length > 100 * 1024 * 1024) throw new Error("File is larger than 100 MB.");
+    const sha = crypto.createHash("sha256").update(data).digest("hex");
+    const existing = this.list().find((x) => x.sha256 === sha);
+    if (existing) return { asset: existing, duplicate: true };
+    const asset = this.add(
+      { data, format, model: "n/a", category, license: { name: opts.licence ?? "unspecified", notes: "Imported file: confirm you have the right to use it." } },
+      { provider: "import", synthetic: false, prompt: path.basename(filename) },
+    );
+    return { asset: opts.tags?.length ? this.setTags(asset.id, opts.tags) : asset, duplicate: false };
+  }
+
+  /** Copy an asset and its metadata into `destDir`. Never overwrites: a numbered suffix is used instead. */
+  exportTo(id: string, destDir: string): string {
+    const rec = this.get(id);
+    if (!rec) throw new Error(`Unknown asset: ${id}`);
+    const base = rec.prompt.replace(/\.[a-z0-9]{2,4}$/i, "").replace(/[^A-Za-z0-9 _-]+/g, "").trim().slice(0, 40).replace(/ +/g, "-") || "asset";
+    for (let i = 0; ; i++) {
+      const stem = path.join(destDir, i ? `${base}-${i}` : base);
+      const file = `${stem}.${rec.format}`, meta = `${stem}.openforge.json`;
+      if (fs.existsSync(file) || fs.existsSync(meta)) continue;
+      fs.copyFileSync(this.filePath(rec), file, fs.constants.COPYFILE_EXCL);
+      fs.writeFileSync(meta, JSON.stringify(rec, null, 2) + "\n", { flag: "wx" });
+      return file;
+    }
+  }
+
   setApproval(id: string, approval: ApprovalState): AssetRecord {
     const rec = this.get(id);
     if (!rec) throw new Error(`Unknown asset: ${id}`);
-    const next = { ...rec, approval };
-    fs.writeFileSync(path.join(this.dir(id), "asset.json"), JSON.stringify(next, null, 2) + "\n");
-    return next;
+    return this.save({ ...rec, approval });
   }
 }

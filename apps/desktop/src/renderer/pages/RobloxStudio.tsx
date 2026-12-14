@@ -1,9 +1,24 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { lineDiff } from "./diff";
 import { api } from "../api";
 import type { StudioOp, StudioStatus } from "../../shared/api";
 import { ago, Button, Code, Empty, Page, Panel, Pill, useAsync } from "../ui";
 
 const tone = (s: string) => (s === "verified" || s === "executed" ? "ok" : s === "failed" || s === "denied" ? "bad" : s === "requested" ? "warn" : "idle") as "ok" | "bad" | "warn" | "idle";
+
+/** Line diff of the script as it is in Studio now against the proposed source. */
+function ScriptReview({ op }: { op: StudioOp }) {
+  const proposed = (op.args as { source: string }).source;
+  const [current, setCurrent] = useState<string | null>();
+  useEffect(() => { void api.studioScriptSource(op.id).then(setCurrent).catch(() => setCurrent(null)); }, [op.id]);
+  return (
+    <div className="mt-2">
+      <p className="mb-1 text-gold-400">{current === undefined ? "Reading the current script…" : current === null ? "Could not read the current script; showing the proposed source only." : "Changes to the current script (− removed, + added):"}</p>
+      <div className="max-h-72 overflow-auto"><Code>{current == null ? proposed : lineDiff(current, proposed).map((l, i) => (
+        <span key={i} className={`block ${l.kind === "+" ? "text-ok" : l.kind === "-" ? "text-bad" : "text-ink-400"}`}>{l.kind} {l.text}</span>))}</Code></div>
+    </div>
+  );
+}
 
 /** Changes proposed by agents, waiting for a human. Also shown on Change Review. */
 export function Approvals({ ops, onChange }: { ops: StudioOp[]; onChange: () => void }) {
@@ -19,7 +34,7 @@ export function Approvals({ ops, onChange }: { ops: StudioOp[]; onChange: () => 
               <Button kind="danger" onClick={() => void api.studioDeny(o.id).then(onChange)}>Deny</Button>
             </span>
           </div>
-          {o.op === "script.write" && <div className="mt-2"><p className="mb-1 text-gold-400">Proposed source (replaces the whole script):</p><div className="max-h-72 overflow-auto"><Code>{(o.args as { source: string }).source}</Code></div></div>}
+          {o.op === "script.write" && <ScriptReview op={o} />}
           <details className="mt-1"><summary className="cursor-pointer text-ink-300">Exact arguments</summary><Code>{JSON.stringify(o.args, null, 2)}</Code></details>
         </div>))}
     </Panel>
