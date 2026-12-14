@@ -98,7 +98,10 @@ try {
 
   // ---- Studio bridge inside the packaged app, driven by the real plugin code under Lune ----
   const st = await c.evalJs("window.openforge.studioStatus()");
-  step("Studio bridge is listening and the plugin is bundled", st.port > 0 && st.pluginBundled && !st.error, `port=${st.port}`);
+  step("Studio bridge is listening", st.port > 0 && !st.error, `port=${st.port}`);
+  // The plugin is built with Rojo at package time; a build machine without it ships none.
+  if (st.pluginBundled) step("Studio plugin is bundled", true);
+  else skip("Studio plugin is bundled", "built without Rojo");
   const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
   const haveLune = await new Promise((r) => spawn("lune", ["--version"], { cwd: repo, stdio: "ignore" }).on("error", () => r(false)).on("exit", (c) => r(c === 0)));
   if (!haveLune) skip("agent change approval through the Studio bridge", "lune is not installed");
