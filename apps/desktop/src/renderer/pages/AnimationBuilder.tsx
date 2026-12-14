@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Page, Panel } from "../ui";
 import { BuildOutput } from "./BuildOutput";
+import { Describe } from "../describe";
 
 type V = [number, number, number];
 type Frame = { time: number; poses: Record<string, { rotation: V }> };
@@ -107,6 +108,7 @@ export function AnimationBuilder() {
         <select aria-label="Rig" value={rig} className={field} onChange={(e) => { const r = e.target.value as "R15" | "R6"; setRig(r); setPart(Object.keys(RIG[r])[0]!); setFrames([{ time: 0, poses: {} }]); setIndex(0); setT(0); }}><option>R15</option><option>R6</option></select>
         <label className="flex items-center gap-1 text-ink-300"><input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} />loop</label>
       </>}>
+      <div className="mb-3"><Describe kind="animation" placeholder="A cheerful wave with the right arm, looping" onSpec={(s) => { setName(s.name); setRig(s.rig); setLoop(s.loop ?? true); setFrames(s.keyframes); setIndex(0); setT(0); setPlaying(false); setPart(Object.keys(s.keyframes[0]?.poses ?? {})[0] ?? Object.keys(RIG[s.rig as "R15" | "R6"])[0]!); }} /></div>
       <div className="grid grid-cols-[220px_1fr_280px] gap-4">
         <Panel title="Keyframes">
           {frames.map((f, i) => (

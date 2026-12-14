@@ -5,7 +5,7 @@ Classes: **VERIFIED** (tested against the real runtime it targets) · **IMPLEMEN
 | Feature | Status | Evidence / gap |
 |---|---|---|
 | macOS `OpenForge.app`, DMG, ZIP (arm64) | VERIFIED | DMG mounted, app signature checked, copy installed from it passed `scripts/packaged-smoke.mjs` 17/17; launches via `open` |
-| Spotlight discovery, Dock behaviour | IMPLEMENTED | Not verified: the app was never installed in /Applications |
+| Spotlight discovery, Dock behaviour | IMPLEMENTED | Installed in /Applications and opened; Spotlight and Dock not checked by hand |
 | Developer ID signing, notarization, stapling | BLOCKED | Only an "Apple Development" certificate exists; config is written but never exercised |
 | Intel / universal build | MISSING | arm64 only, nothing else tested |
 | Menus, About, ⌘, , window state, notifications, deep links, crash logs | IMPLEMENTED | State persistence is VERIFIED; menu items, notifications and `openforge://` links were not exercised by hand |
@@ -25,7 +25,12 @@ Classes: **VERIFIED** (tested against the real runtime it targets) · **IMPLEMEN
 | Lune / Selene / Rojo checks | VERIFIED | Real tools |
 | Luau type checking | MISSING | |
 | Image generation: mock | MOCKED | Synthetic gradients, labelled everywhere |
-| Image generation: OpenAI, ComfyUI | MOCKED | Adapters tested against local fake servers only; no key, no ComfyUI |
+| Image generation: local ComfyUI | VERIFIED | Real ComfyUI with Stable Diffusion 1.5 on Apple Silicon, from the packaged app, which starts the server itself. Custom workflow files: tested against a fake only |
+| Image generation: OpenAI, OpenRouter, Gemini | IMPLEMENTED | Built to the vendors' published request shapes, tested against local fakes. Never called with a real key |
+| Image generation: NVIDIA | IMPLEMENTED (least certain) | NVIDIA's reference page refused automated access; the request follows independent working clients. Never called with a real key |
+| Text models: Ollama | VERIFIED (small model is unreliable) | `qwen2.5:3b` ran for real; see the drafting row |
+| "Describe it" drafting | PARTIAL | With `qwen2.5:3b` locally: animation passes; scene is hit and miss (one pass, one failure); UI failed every run (it writes names where child objects belong). Not yet run with any hosted model |
+| Text models: OpenAI, Anthropic, Gemini, OpenRouter, NVIDIA, custom | IMPLEMENTED | Anthropic through the official SDK. Never called with a real key |
 | Variations, export | IMPLEMENTED | New-seed variation and export from the library. Reference-image conditioning: MISSING |
 | Visual profile | VERIFIED | Local logic; providers receive it as prompt text only |
 | Asset library | VERIFIED | Search, category/approval filters, tags, import, export without overwrite, duplicate detection, provenance, versions. Usage tracking MISSING |
@@ -35,7 +40,7 @@ Classes: **VERIFIED** (tested against the real runtime it targets) · **IMPLEMEN
 | Scene/Object builder | VERIFIED (Lune) | Generated code builds the right instances under `@lune/roblox`; not run in real Studio. No drag gizmos, meshes or terrain |
 | Animation builder | VERIFIED (Lune) | Builds a real KeyframeSequence (R15/R6); not played or published in Studio. Preview is an approximate stick figure |
 | Audio, texture/PBR, character, animation generation | MISSING | |
-| API keys in macOS Keychain | IMPLEMENTED | Read path tested; write path not run (would modify your Keychain) |
+| API keys in macOS Keychain | VERIFIED | Store, replace and delete run with a dummy value, then removed |
 | Spend limits, usage ledger | MOCKED | Against fake provider responses with user-set prices |
 | Windows / Linux desktop | VERIFIED (launch and core flows) | CI builds both and drives the packaged app: project, gateway, builders, mock generation, restart persistence. Luau checks and the Studio flow are skipped there (no tools). Unsigned; no OS credential store (env vars only); never used by a person |
 | Licence notices for bundled code | VERIFIED | Generated from the bundle: 21 packages, all MIT/ISC/BSD |

@@ -66,6 +66,6 @@ const sorted = [...notices].sort(([a], [b]) => a.localeCompare(b));
 fs.writeFileSync(r("out/resources/THIRD_PARTY_NOTICES.txt"),
   "OpenForge bundles the following third-party software. Electron and Chromium notices ship in the app as LICENSE files from Electron.\n\n" +
   sorted.map(([id, n]) => `==== ${id} (${n.license}) ====\n${n.text}\n`).join("\n"));
-const bad = sorted.filter(([, n]) => !/^(MIT|ISC|BSD-2-Clause|BSD-3-Clause|Apache-2\.0|0BSD)$/.test(n.license));
+const bad = sorted.filter(([, n]) => !/^(MIT|ISC|BSD-2-Clause|BSD-3-Clause|Apache-2\.0|0BSD|Unlicense)$/.test(n.license));
 console.log(`licences: ${sorted.length} bundled packages; non-permissive or unknown: ${bad.map(([id, n]) => `${id}:${n.license}`).join(", ") || "none"}`);
 console.log("built:", fs.readdirSync(r("out")).join(", "));

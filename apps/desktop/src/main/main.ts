@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { openforgeHome } from "@openforge/providers";
 import type { AppInfo, InvokeApi, PrefsView } from "../shared/api.js";
+import { z } from "zod";
 import { API_METHODS } from "../shared/api.js";
 import { isSection, SECTIONS } from "../shared/sections.js";
 import { PrefsStore, RendererPrefs } from "./prefs.js";
@@ -64,7 +65,7 @@ function buildHandlers(): InvokeApi {
     listAssets: () => service.listAssets(),
     assetThumb: (id) => service.assetThumb(String(id)),
     setApproval: (id, s) => service.setApproval(String(id), s),
-    generate: (p, a, s, c) => service.generate(String(p), String(a), Number(s), Number(c)),
+    generate: (p, a, s, c, id) => service.generate(String(p), String(a), Number(s), Number(c), id ? String(id) : undefined),
     generateModel: (p, t) => service.generateModel(String(p), Number(t)),
     modelMesh: (id) => service.modelMesh(String(id)),
     cleanupModel: (id, t) => service.cleanupModel(String(id), t === null ? null : Number(t)),
@@ -98,8 +99,11 @@ function buildHandlers(): InvokeApi {
     refThumb: (id) => service.refThumb(String(id)),
     providerSettings: () => service.providerSettings(),
     saveProviderSettings: (c) => service.saveProviderSettings(c),
-    setApiKey: (a, k) => service.setApiKey(a, String(k)),
-    deleteApiKey: (a) => service.deleteApiKey(a),
+    setApiKey: (a, k) => service.setApiKey(String(a), String(k)),
+    textModels: () => service.textModels(),
+    listModels: (id) => service.listModels(String(id)),
+    draftSpec: (kind, description, id) => service.draftSpec(z.enum(["ui", "scene", "animation"]).parse(kind), z.string().min(3).max(4000).parse(description), String(id)),
+    deleteApiKey: (a) => service.deleteApiKey(String(a)),
     testProvider: (id) => service.testProvider(String(id)),
     appInfo: info,
     getPrefs: async () => view(),

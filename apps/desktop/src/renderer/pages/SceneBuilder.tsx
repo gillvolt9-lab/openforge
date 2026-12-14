@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Button, Page, Panel } from "../ui";
 import { Wireframe } from "./Builder3D";
 import { BuildOutput } from "./BuildOutput";
+import { Describe } from "../describe";
 
 type V = [number, number, number];
 interface Node { class: string; name: string; position?: V; rotation?: V; size?: V; color?: string; material?: string; shape?: string; transparency?: number; anchored?: boolean; brightness?: number; range?: number; children?: Node[] }
@@ -57,8 +58,9 @@ export function SceneBuilder() {
   const [nodes, setNodes] = useState<Node[]>([{ class: "Part", name: "Floor", position: [0, 0, 0], size: [32, 1, 32], material: "Concrete", color: "#6B6E75" }]);
   const [sel, setSel] = useState<Path>([0]);
   const [clock, setClock] = useState(14);
+  const [lighting, setLighting] = useState<object>({});
   const current = at(nodes, sel);
-  const spec = { schemaVersion: 1, name, lighting: { clockTime: clock }, nodes };
+  const spec = { schemaVersion: 1, name, lighting: { ...lighting, clockTime: clock }, nodes };
   const preview = useMemo(() => mesh(nodes), [nodes]);
   const set = (patch: Partial<Node>) => setNodes((n) => edit(n, sel, (x) => ({ ...x, ...patch })));
 
@@ -75,6 +77,7 @@ export function SceneBuilder() {
   return (
     <Page title="Scene Builder" subtitle="Objects, groups and lights → one Model in Workspace"
       actions={<input aria-label="Scene name" value={name} onChange={(e) => setName(e.target.value)} className={`${field} w-44`} />}>
+      <div className="mb-3"><Describe kind="scene" placeholder="A small stone courtyard with four lamp posts, a fountain and a spawn point" onSpec={(s) => { setName(s.name); setNodes(s.nodes); setSel([0]); setLighting(s.lighting ?? {}); setClock(Math.round(s.lighting?.clockTime ?? 14)); }} /></div>
       <div className="mb-3 flex flex-wrap gap-2">
         <Button onClick={() => add({ class: "Part", name: "Block", position: [0, 2, 0], size: [4, 4, 4] })}>+ Block</Button>
         <Button onClick={() => add({ class: "WedgePart", name: "Wedge", position: [0, 2, 0], size: [4, 4, 4] })}>+ Wedge</Button>

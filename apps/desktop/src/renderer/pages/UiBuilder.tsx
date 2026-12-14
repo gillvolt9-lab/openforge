@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import type { UiResult } from "../../shared/api";
 import { Button, Code, Page, Panel, Pill } from "../ui";
+import { Describe } from "../describe";
 import { UiPreview, type SpecNode } from "./uiPreview";
 
 const VIEWPORTS = { "Phone 390×844": [390, 844], "Tablet 820×1180": [820, 1180], "Desktop 1280×720": [1280, 720] } as const;
@@ -29,6 +30,7 @@ export function UiBuilder() {
     <Page title="UI Builder" subtitle="Structured UI spec → validated → real Roblox instances via generated Luau"
       actions={<><Button onClick={() => void api.uiExample().then(setText)}>Load example</Button>
         <Button kind="primary" disabled={!res?.ok} onClick={() => void api.uiGenerate(text).then(setGen)}>Generate Luau</Button></>}>
+      <div className="mb-4"><Describe kind="ui" placeholder="A dark shop screen with a gold title, three item cards with buy buttons and a close button" onSpec={(spec) => { setText(JSON.stringify(spec, null, 2)); setGen(undefined); }} /></div>
       <div className="grid grid-cols-2 gap-4">
         <Panel title="Spec (JSON)" right={res ? <Pill tone={res.ok ? "ok" : "bad"}>{res.ok ? `valid · ${res.nodeCount} nodes` : "invalid"}</Pill> : null}>
           <textarea aria-label="UI spec JSON" value={text} onChange={(e) => setText(e.target.value)} spellCheck={false}

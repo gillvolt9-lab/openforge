@@ -3,7 +3,8 @@ import { promisify } from "node:util";
 
 const exec = promisify(execFile);
 const SERVICE = "openforge";
-const KEY_OK = /^[A-Za-z0-9._\-]{8,300}$/;
+// No whitespace, quotes or backslashes: the value goes into a `security -i` command line.
+const KEY_OK = /^[A-Za-z0-9._\-:+/=~]{8,300}$/;
 
 export interface CredentialStore {
   readonly name: string;

@@ -17,17 +17,19 @@ export function Studio() {
   const [aspect, setAspect] = useState("1:1");
   const [size, setSize] = useState(512);
   const [count, setCount] = useState(1);
+  const [provider, setProvider] = useState("");
   const [err, setErr] = useState<string>();
   const providers = dash.data?.providers ?? [];
+  const imageProviders = providers.filter((p) => p.assetCategories.includes("image"));
   const synthetic = providers.length > 0 && providers.filter((p) => p.assetCategories.includes("image")).every((p) => p.synthetic);
 
-  const submit = () => api.generate(prompt, aspect, size, count).then(() => { setErr(undefined); void jobs.reload(); }).catch((e: Error) => setErr(e.message));
+  const submit = () => api.generate(prompt, aspect, size, count, provider || undefined).then(() => { setErr(undefined); void jobs.reload(); }).catch((e: Error) => setErr(e.message));
 
   return (
     <Page title="AI Studio" subtitle="Image generation through the provider abstraction">
       {synthetic && (
         <div role="note" className="mb-4 rounded border border-gold-700 bg-gold-500/10 px-4 py-2.5 text-gold-400">
-          Only the <b>mock provider</b> is registered. It produces synthetic gradient placeholders, not AI images. Configure OpenAI or ComfyUI in Settings → Providers.
+          Only the <b>mock provider</b> is registered. It produces synthetic gradient placeholders, not AI images. Add an API provider or ComfyUI in Settings.
         </div>)}
       <div className="grid grid-cols-[360px_1fr] gap-4">
         <Panel title="Request">
@@ -39,6 +41,8 @@ export function Studio() {
             <label className="text-ink-300">Size<select value={size} onChange={(e) => setSize(Number(e.target.value))} className="mt-1 w-full rounded border border-ink-600 bg-ink-700 p-1.5 text-ink-100">{[128, 256, 512, 1024].map((s) => <option key={s}>{s}</option>)}</select></label>
             <label className="text-ink-300">Count<select value={count} onChange={(e) => setCount(Number(e.target.value))} className="mt-1 w-full rounded border border-ink-600 bg-ink-700 p-1.5 text-ink-100">{[1, 2, 4].map((s) => <option key={s}>{s}</option>)}</select></label>
           </div>
+          <label className="mb-3 block text-ink-300">Provider<select value={provider} onChange={(e) => setProvider(e.target.value)} className="mt-1 w-full rounded border border-ink-600 bg-ink-700 p-1.5 text-ink-100">
+            <option value="">Default</option>{imageProviders.map((p) => <option key={p.id} value={p.id}>{p.displayName}</option>)}</select></label>
           <Button kind="primary" disabled={!prompt.trim() || !dash.data?.project} onClick={() => void submit()}>Generate</Button>
           {!dash.data?.project && <p className="mt-2 text-ink-400">Open a project first.</p>}
           {err && <p className="mt-2 text-bad">{err}</p>}

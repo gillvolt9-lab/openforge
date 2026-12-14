@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "./api";
+import { useAsync } from "./ui";
 import { isSection } from "../shared/sections";
 import { Dashboard } from "./pages/Dashboard";
 import { Projects } from "./pages/Projects";
@@ -43,6 +44,7 @@ const NAV: NavItem[] = [
 
 export function App() {
   const [active, setActiveRaw] = useState("dashboard");
+  const version = useAsync(() => api.appInfo(), []).data?.version;
   const setActive = (id: string) => { setActiveRaw(id); void api.setPrefs({ activeSection: id }); };
   useEffect(() => {
     void api.getPrefs().then((p) => {
@@ -69,7 +71,7 @@ export function App() {
             </li>
           ))}
         </ul>
-        <p className="border-t border-ink-700 px-4 py-2 text-[11px] text-ink-400">v0.2.0 · pre-release</p>
+        <p className="border-t border-ink-700 px-4 py-2 text-[11px] text-ink-400">{version ? `v${version} · ` : ""}pre-release</p>
       </nav>
       <main className="min-w-0 flex-1">{current.render()}</main>
     </div>

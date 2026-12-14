@@ -4,3 +4,4 @@ export * from "./codegen.js";
 export * from "./lint.js";
 export * from "./scene.js";
 export * from "./animation.js";
+export * from "./assist.js";

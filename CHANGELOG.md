@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 (2026-12-14)
+- Any API provider: OpenAI, Anthropic, Gemini, OpenRouter, NVIDIA, Ollama and custom OpenAI-compatible services, several connections at once, keys in the Keychain.
+- "Describe it" in the UI, scene and animation builders.
+- Local ComfyUI with a built-in workflow, started on demand. First non-mock images produced.
+- AI Studio provider picker; settings rebuilt.
+
 ## 0.2.0 final additions
 - Scene/object builder and animation builder (desktop + `openforge_scene_generate` / `openforge_animation_generate`).
 - Asset tags, import, export, duplicate detection and variations; Blender add-on.

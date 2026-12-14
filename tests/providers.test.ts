@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { Project, UsageLedger } from "@openforge/core";
 import { AssetStore, GenerationEngine, MockImageProvider, SpendLimitError, encodePng } from "@openforge/generation-engine";
-import { ComfyUiProvider, CompositeCredentialStore, EnvCredentialStore, MacKeychainStore, OpenAiImageProvider, buildProviders, fillWorkflow, loadProviderConfig, saveProviderConfig } from "@openforge/providers";
+import { ComfyUiProvider, ProviderConfigFile, CompositeCredentialStore, EnvCredentialStore, MacKeychainStore, OpenAiImageProvider, buildProviders, fillWorkflow, loadProviderConfig, saveProviderConfig } from "@openforge/providers";
 import fs from "node:fs";
 import path from "node:path";
 import { tmpDir } from "./helpers.js";
@@ -184,13 +184,15 @@ describe("credentials and provider config", () => {
     const dir = tmpDir(); const file = path.join(dir, "providers.json");
     saveProviderConfig({ openai: { model: "m" }, spendLimitUsdPerDay: 5 }, file);
     if (process.platform !== "win32") expect(fs.statSync(file).mode & 0o777).toBe(0o600);
-    expect(loadProviderConfig(file)).toEqual({ openai: { model: "m" }, spendLimitUsdPerDay: 5 });
+    expect(loadProviderConfig(file)).toEqual({ connections: [{ id: "openai", preset: "openai", imageModel: "m" }], spendLimitUsdPerDay: 5 });
+    fs.writeFileSync(file, JSON.stringify({ openai: { model: "m", baseUrl: "https://api.openai.com" } }));
+    expect(loadProviderConfig(file).connections[0]!.baseUrl).toBe("https://api.openai.com/v1");
     fs.writeFileSync(file, JSON.stringify({ openai: { model: "m", apiKey: "sk-should-not-be-here" } }));
     expect(() => loadProviderConfig(file)).toThrow();
-    const built = await buildProviders({ openai: { model: "m" } }, new EnvCredentialStore({}));
+    const built = await buildProviders(ProviderConfigFile.parse({ openai: { model: "m" } }), new EnvCredentialStore({}));
     expect(built.providers).toHaveLength(0);
     expect(built.warnings[0]).toMatch(/no API key/);
-    const ok = await buildProviders({ openai: { model: "m" } }, new EnvCredentialStore({ OPENFORGE_KEY_OPENAI: "sk-env-1234567890" }));
+    const ok = await buildProviders(ProviderConfigFile.parse({ openai: { model: "m" } }), new EnvCredentialStore({ OPENFORGE_KEY_OPENAI: "sk-env-1234567890" }));
     expect(ok.providers.map((p) => p.capabilities().id)).toEqual(["openai"]);
   });
 });
@@ -202,6 +204,7 @@ describe("configured provider end-to-end through the MCP gateway", () => {
     const KEY = "sk-e2e-VERYSECRETKEY12345";
     const base = await serve((req, _b, res) => {
       if (req.headers.authorization !== `Bearer ${KEY}`) return void res.writeHead(401).end("bad");
+      if (req.url !== "/v1/images/generations") return void res.writeHead(404).end("wrong path");
       res.end(JSON.stringify({ data: [{ b64_json: png(16, 16).toString("base64") }] }));
     });
     const cfg = path.join(tmpDir(), "providers.json");

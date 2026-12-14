@@ -12,9 +12,22 @@ export interface ToolchainItem { name: string; found: boolean; path?: string; ve
 export interface FileEntryView { path: string; type: "file" | "dir"; bytes?: number }
 export interface CheckView { name: string; status: "passed" | "failed" | "skipped" | "error"; durationMs: number; summary: string; tool?: string; findings: Array<{ file?: string; line?: number; severity: string; code?: string; message: string }> }
 export interface UiResult { ok: boolean; error?: string; nodeCount?: number; warnings?: Array<{ node: string; message: string }>; buildScript?: string; runtimeScript?: string | null }
+export interface ConnectionView { id: string; preset: string; baseUrl?: string; textModel?: string; imageModel?: string; pricePerImageUsd?: number }
+export interface ProviderConfigView {
+  connections: ConnectionView[];
+  comfyui?: { baseUrl: string; workflowFile?: string; checkpoint?: string; installDir?: string };
+  defaultImage?: string;
+  defaultText?: string;
+  spendLimitUsdPerDay?: number;
+}
+export interface PresetView { id: string; label: string; baseUrl: string; image: boolean; needsKey: boolean; defaultTextModel?: string; imageModelHint?: string }
+export interface TextModelView { id: string; label: string; model: string }
 export interface ProviderSettings {
-  config: { openai?: { model: string; baseUrl?: string; pricePerImageUsd?: number }; comfyui?: { baseUrl: string; workflowFile: string }; spendLimitUsdPerDay?: number };
-  keyPresent: { openai: boolean };
+  config: ProviderConfigView;
+  presets: PresetView[];
+  keyPresent: Record<string, boolean>;
+  /** A ComfyUI checkout found on this computer, offered when none is configured. */
+  detectedComfyDir: string | null;
   credentialStore: string;
   canStoreKeys: boolean;
   warnings: string[];
@@ -58,7 +71,10 @@ export interface InvokeApi {
   listAssets(): Promise<AssetRecord[]>;
   assetThumb(id: string): Promise<string | null>;
   setApproval(id: string, state: "approved" | "rejected" | "pending"): Promise<AssetRecord>;
-  generate(prompt: string, aspectRatio: string, size: number, count: number): Promise<JobView>;
+  generate(prompt: string, aspectRatio: string, size: number, count: number, providerId?: string): Promise<JobView>;
+  textModels(): Promise<TextModelView[]>;
+  listModels(connectionId: string): Promise<string[]>;
+  draftSpec(kind: "ui" | "scene" | "animation", description: string, connectionId: string): Promise<{ json: string; attempts: number; model: string }>;
   generateModel(prompt: string, targetTriangles: number): Promise<JobView>;
   modelMesh(id: string): Promise<{ positions: number[]; indices: number[]; truncated: boolean }>;
   cleanupModel(id: string, targetTriangles: number | null): Promise<AssetRecord>;
@@ -87,8 +103,8 @@ export interface InvokeApi {
   refThumb(id: string): Promise<string | null>;
   providerSettings(): Promise<ProviderSettings>;
   saveProviderSettings(config: ProviderSettings["config"]): Promise<ProviderSettings>;
-  setApiKey(account: "openai", key: string): Promise<ProviderSettings>;
-  deleteApiKey(account: "openai"): Promise<ProviderSettings>;
+  setApiKey(connectionId: string, key: string): Promise<ProviderSettings>;
+  deleteApiKey(connectionId: string): Promise<ProviderSettings>;
   testProvider(id: string): Promise<{ ok: boolean; message: string }>;
   appInfo(): Promise<AppInfo>;
   getPrefs(): Promise<PrefsView>;
@@ -123,7 +139,7 @@ export const API_METHODS = [
   "generate", "generateModel", "modelMesh", "cleanupModel", "blender", "jobs", "cancelJob", "events", "gatewaySnippets", "probeGateway",
   "toolchain", "runQa", "qaRuns", "runProjectChecks", "listTasks", "createTask", "taskContext", "forceReleaseTask",
   "uiExample", "uiValidate", "uiGenerate", "uiSave", "getProfile", "updateProfile", "addReference", "removeReference", "refThumb",
-  "providerSettings", "saveProviderSettings", "setApiKey", "deleteApiKey", "testProvider",
+  "providerSettings", "saveProviderSettings", "setApiKey", "deleteApiKey", "testProvider", "textModels", "listModels", "draftSpec",
   "appInfo", "getPrefs", "setPrefs", "installToolchain", "revealDataDir", "saveBlenderAddon", "importInbox", "reopenTask", "agentProfiles", "studioScriptSource", "buildGenerate", "buildSave", "setTags", "importAssets", "exportAsset", "regenerate",
   "studioStatus", "studioApprove", "studioDeny", "studioNewCode", "studioInstallPlugin",
 ] as const satisfies ReadonlyArray<keyof InvokeApi>;

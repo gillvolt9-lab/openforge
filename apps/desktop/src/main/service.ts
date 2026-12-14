@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -9,8 +10,8 @@ import { EventLog, Project } from "@openforge/core";
 import { buildWorkspace, type Workspace } from "@openforge/gateway";
 import { blenderCleanup, extractMesh, findBlender } from "@openforge/model-tools";
 import { toolchainDir, toolEnv } from "@openforge/checks";
-import { defaultCredentialStore, loadProviderConfig, openforgeHome, saveProviderConfig, ProviderConfigFile } from "@openforge/providers";
-import { generateAnimation, generateLuau, generateScene, lintSpec, validateSpec } from "@openforge/ui-builder";
+import { comfyPython, defaultCredentialStore, listModels, loadProviderConfig, openforgeHome, PRESETS, saveProviderConfig, testAccount, ProviderConfigFile, type Connection } from "@openforge/providers";
+import { draftSpec, generateAnimation, generateLuau, generateScene, lintSpec, validateSpec } from "@openforge/ui-builder";
 import type { Job } from "@openforge/generation-engine";
 import type { VisualReference } from "@openforge/shared-types";
 import { PrefsStore } from "./prefs.js";
@@ -223,9 +224,9 @@ export class Service {
     return this.track(ws, "generate.variation", { assetId: id, seed }, job);
   }
 
-  async generate(prompt: string, aspectRatio: string, size: number, count: number): Promise<JobView> {
+  async generate(prompt: string, aspectRatio: string, size: number, count: number, providerId?: string): Promise<JobView> {
     const ws = await this.need();
-    const args = { prompt, aspectRatio, size, count };
+    const args = { prompt, aspectRatio, size, count, ...(providerId ? { provider: providerId } : {}) };
     return this.track(ws, "generate.image", args, ws.engine.submitImage(args));
   }
 
@@ -456,8 +457,13 @@ export class Service {
     const ws = await this.need();
     const creds = defaultCredentialStore();
     const cfg = loadProviderConfig();
+    const keyPresent: Record<string, boolean> = {};
+    for (const c of cfg.connections) keyPresent[c.id] = !!(await creds.get(c.id));
+    const comfyDir = path.join(os.homedir(), "ComfyUI");
     return {
-      config: cfg, keyPresent: { openai: !!(await creds.get("openai")) }, credentialStore: creds.name,
+      config: cfg, keyPresent, credentialStore: creds.name,
+      presets: Object.entries(PRESETS).map(([id, p]) => ({ id, label: p.label, baseUrl: p.baseUrl, image: !!p.image, needsKey: p.needsKey, defaultTextModel: p.defaultTextModel, imageModelHint: p.imageModelHint })),
+      detectedComfyDir: fs.existsSync(comfyPython(comfyDir)) && fs.existsSync(path.join(comfyDir, "main.py")) ? comfyDir : null,
       canStoreKeys: process.platform === "darwin", warnings: ws.warnings, providers: ws.engine.listProviders(), usageTodayUsd: ws.usage.today(),
     };
   }
@@ -468,21 +474,57 @@ export class Service {
     await this.rebuild();
     return this.settings();
   }
-  async setApiKey(account: "openai", key: string) {
-    if (account !== "openai") throw new Error("Unknown account.");
-    await defaultCredentialStore().set?.(account, key.trim());
+
+  /** Keys are only accepted for connections that exist in the saved settings. */
+  private connection(id: string): Connection {
+    const found = loadProviderConfig().connections.find((c) => c.id === id);
+    if (!found) throw new Error(`Save the connection "${id}" first.`);
+    return found;
+  }
+  private async account(id: string) {
+    const c = this.connection(id);
+    return { id, preset: c.preset, baseUrl: c.baseUrl || PRESETS[c.preset].baseUrl, apiKey: await defaultCredentialStore().get(id) };
+  }
+
+  async setApiKey(id: string, key: string) {
+    this.connection(id);
+    const creds = defaultCredentialStore();
+    if (!creds.set) throw new Error(`Set OPENFORGE_KEY_${id.toUpperCase().replace(/[^A-Z0-9]/g, "_")} in the environment on this platform.`);
+    await creds.set(id, key.trim());
     await this.rebuild();
     return this.settings();
   }
-  async deleteApiKey(account: "openai") {
-    await defaultCredentialStore().delete?.(account);
+  async deleteApiKey(id: string) {
+    this.connection(id);
+    await defaultCredentialStore().delete?.(id);
     await this.rebuild();
     return this.settings();
   }
   async testProvider(id: string) {
     const ws = await this.need();
+    if (loadProviderConfig().connections.some((c) => c.id === id)) return testAccount(await this.account(id));
     const p = ws.engine.getProvider(id);
     if (!p) throw new Error(`Provider ${id} is not registered.`);
     return p.testConnection();
+  }
+  async listModels(id: string) { return listModels(await this.account(id)); }
+
+  async textModels() {
+    if (!this.ws) await this.ready;
+    const ws = this.ws;
+    if (!ws) return [];
+    const first = (m: { id: string }) => Number(m.id === ws.defaultText);
+    return [...ws.textModels].sort((a, b) => first(b) - first(a)).map((m) => ({ id: m.id, label: m.label, model: m.model }));
+  }
+
+  /** Ask a text model for a spec. It is validated like any hand-written one; nothing is run or saved here. */
+  async draftSpec(kind: "ui" | "scene" | "animation", description: string, connectionId: string) {
+    const ws = await this.need();
+    const model = ws.textModels.find((m) => m.id === connectionId);
+    if (!model) throw new Error("That text model is not configured. Add one in Settings.");
+    return this.audit(ws, "spec.draft", "read", { kind, connection: connectionId, model: model.model }, async () => {
+      const out = await draftSpec(kind, description, (system, user) => model.complete(system, user), ws.profile.retrieve(description).brief);
+      return { json: JSON.stringify(out.spec, null, 2), attempts: out.attempts, model: model.model };
+    });
   }
 }

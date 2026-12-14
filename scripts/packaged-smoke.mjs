@@ -4,6 +4,7 @@
 // Usage: node scripts/packaged-smoke.mjs <path/to/OpenForge.app> <project-dir> <out-dir>
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 const [appArg, fixtureDir, outDir] = process.argv.slice(2);
@@ -27,7 +28,7 @@ const skip = (name, why) => { report.steps.push({ name, ok: true, skipped: why }
 const step = (name, ok, detail) => { report.steps.push({ name, ok, detail }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? " — " + detail : ""}`); };
 
 function launch() {
-  const env = { ...process.env, OPENFORGE_HOME: home, OPENFORGE_PROVIDERS: path.join(home, "providers.json") };
+  const env = { ...process.env, OPENFORGE_HOME: home, OPENFORGE_PROVIDERS: path.join(home, "providers.json"), OPENFORGE_KEY_ANTHROPIC: "sk-ant-smoke-test-not-a-real-key" };
   delete env.ELECTRON_RUN_AS_NODE;
   const child = spawn(exe, [`--remote-debugging-port=${PORT}`, ...EXTRA_ARGS], { env, stdio: "ignore" });
   return child;
@@ -159,6 +160,42 @@ try {
   const active = await c2.evalJs(`document.querySelector('nav button[aria-current="page"]')?.textContent`);
   step("last section restored", active === "AI Studio", active);
   await c2.shot("04-relaunch");
+
+  // ---- providers: saved through the app, then used for real where this machine can ----
+  const comfyDir = path.join(os.homedir(), "ComfyUI");
+  const haveComfy = fs.existsSync(path.join(comfyDir, "main.py")) && fs.existsSync(path.join(comfyDir, ".venv"));
+  const ollama = await fetch("http://127.0.0.1:11434/api/tags", { signal: AbortSignal.timeout(2000) }).then((r) => r.json()).then((j) => j.models?.map((m) => m.name) ?? [], () => []);
+  const config = {
+    connections: [{ id: "anthropic", preset: "anthropic" }, ...(ollama[0] ? [{ id: "ollama", preset: "ollama", textModel: ollama[0] }] : [])],
+    ...(haveComfy ? { comfyui: { baseUrl: "http://127.0.0.1:8188", installDir: comfyDir } } : {}),
+  };
+  const settings = await c2.evalJs(`window.openforge.saveProviderSettings(${JSON.stringify(config)})`);
+  const texts = await c2.evalJs("window.openforge.textModels()");
+  step("providers save and load in the packaged app", settings.presets.length >= 7 && texts.some((m) => m.id === "anthropic" && m.model === "claude-opus-5-5"), texts.map((m) => `${m.id}:${m.model}`).join(" "));
+  await nav(c2, "Settings"); await sleep(800);
+  await c2.shot("06-settings");
+  await nav(c2, "UI Builder"); await sleep(800);
+  step("builders offer Describe it", await c2.evalJs(`!!document.querySelector('textarea[aria-label="Description"]')`));
+  // Animation: the one spec kind a few-billion-parameter model manages reliably enough to prove the path.
+  const draftStep = "draft an animation from a description (local model)";
+  if (!ollama[0]) skip(draftStep, "no Ollama model on this machine");
+  else {
+    try {
+      const d = await c2.evalJs(`window.openforge.draftSpec("animation", "A wave with the right arm, looping", "ollama")`);
+      const built = await c2.evalJs(`window.openforge.buildGenerate("animation", ${JSON.stringify(d.json)})`);
+      step(draftStep, built.ok === true, `${d.model}, ${d.attempts} attempt(s)`);
+    } catch (e) { step(draftStep, false, e.message.slice(0, 300)); }
+  }
+  if (!haveComfy) skip("real image through local ComfyUI", "no ComfyUI in ~/ComfyUI");
+  else {
+    const job = await c2.evalJs(`window.openforge.generate("game icon of a golden treasure chest, dark background", "1:1", 512, 1, "comfyui")`);
+    let done;
+    for (let i = 0; i < 600; i++) { done = (await c2.evalJs("window.openforge.jobs()")).find((j) => j.id === job.id); if (done && ["succeeded", "failed", "cancelled"].includes(done.status)) break; await sleep(500); }
+    const asset = (await c2.evalJs("window.openforge.listAssets()")).find((a) => a.provider === "comfyui");
+    step("real image through local ComfyUI (app starts it)", done?.status === "succeeded" && asset?.synthetic === false, done?.error ?? `${asset?.width}x${asset?.height}`);
+    await nav(c2, "AI Studio"); await sleep(1500);
+    await c2.shot("07-comfyui");
+  }
   await c2.quit();
   await waitExit(child);
 } catch (e) {
