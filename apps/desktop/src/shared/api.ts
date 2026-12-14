@@ -1,7 +1,7 @@
 import type { AssetRecord, EventRecord, ProjectManifest, ProviderCapabilities, Task, VisualProfileData, VisualReference, Handoff } from "@openforge/shared-types";
 
 export interface JobView {
-  id: string; kind: "image" | "model3d"; status: string; progress: number; provider: string; attempts: number;
+  id: string; kind: "image" | "model3d" | "audio"; status: string; progress: number; provider: string; attempts: number;
   prompt: string; assetIds: string[]; error?: string; createdAt: string;
 }
 export interface AgentView { name: string; lastActivity: string; calls: number; lastTool: string; denied: number }
@@ -19,8 +19,9 @@ export interface ProviderConfigView {
   defaultImage?: string;
   defaultText?: string;
   spendLimitUsdPerDay?: number;
+  roblox?: { userId?: string; groupId?: string };
 }
-export interface PresetView { id: string; label: string; baseUrl: string; image: boolean; needsKey: boolean; defaultTextModel?: string; imageModelHint?: string }
+export interface PresetView { id: string; label: string; baseUrl: string; image: boolean; media?: "model3d" | "audio"; needsKey: boolean; defaultTextModel?: string; imageModelHint?: string }
 export interface TextModelView { id: string; label: string; model: string }
 export interface ProviderSettings {
   config: ProviderConfigView;
@@ -71,10 +72,17 @@ export interface InvokeApi {
   listAssets(): Promise<AssetRecord[]>;
   assetThumb(id: string): Promise<string | null>;
   setApproval(id: string, state: "approved" | "rejected" | "pending"): Promise<AssetRecord>;
-  generate(prompt: string, aspectRatio: string, size: number, count: number, providerId?: string): Promise<JobView>;
+  generate(prompt: string, aspectRatio: string, size: number, count: number, providerId?: string, preset?: string): Promise<JobView>;
+  /** Cut-out, sheet split or texture maps; results are new assets. */
+  processAsset(id: string, operation: "cutout" | "split" | "texture"): Promise<AssetRecord[]>;
+  generateAudio(prompt: string, kind: "sfx" | "music", seconds: number | null): Promise<JobView>;
+  /** Rewrite a short image prompt into a detailed one with a text model. */
+  enhancePrompt(prompt: string): Promise<string>;
+  /** Publishes to the user's Roblox account after a native confirmation; null if they decline. */
+  uploadToRoblox(id: string): Promise<AssetRecord | null>;
   textModels(): Promise<TextModelView[]>;
   listModels(connectionId: string): Promise<string[]>;
-  draftSpec(kind: "ui" | "scene" | "animation", description: string, connectionId: string): Promise<{ json: string; attempts: number; model: string }>;
+  draftSpec(kind: "ui" | "ui-freeform" | "scene" | "animation", description: string, connectionId: string): Promise<{ json: string; attempts: number; model: string }>;
   generateModel(prompt: string, targetTriangles: number): Promise<JobView>;
   modelMesh(id: string): Promise<{ positions: number[]; indices: number[]; truncated: boolean }>;
   cleanupModel(id: string, targetTriangles: number | null): Promise<AssetRecord>;
@@ -92,7 +100,8 @@ export interface InvokeApi {
   createTask(title: string, description: string): Promise<Task>;
   taskContext(id: string): Promise<TaskContextView>;
   forceReleaseTask(id: string): Promise<Task>;
-  uiExample(): Promise<string>;
+  /** A designed screen with starter content, as spec JSON. */
+  uiDesign(screen: string, theme: string): Promise<string>;
   uiValidate(specJson: string): Promise<UiResult>;
   uiGenerate(specJson: string): Promise<UiResult>;
   uiSave(name: string, specJson: string, overwrite: boolean): Promise<string[]>;
@@ -138,8 +147,8 @@ export const API_METHODS = [
   "dashboard", "recentProjects", "openProject", "openProjectAt", "listFiles", "readFile", "listAssets", "assetThumb", "setApproval",
   "generate", "generateModel", "modelMesh", "cleanupModel", "blender", "jobs", "cancelJob", "events", "gatewaySnippets", "probeGateway",
   "toolchain", "runQa", "qaRuns", "runProjectChecks", "listTasks", "createTask", "taskContext", "forceReleaseTask",
-  "uiExample", "uiValidate", "uiGenerate", "uiSave", "getProfile", "updateProfile", "addReference", "removeReference", "refThumb",
-  "providerSettings", "saveProviderSettings", "setApiKey", "deleteApiKey", "testProvider", "textModels", "listModels", "draftSpec",
+  "uiDesign", "uiValidate", "uiGenerate", "uiSave", "getProfile", "updateProfile", "addReference", "removeReference", "refThumb",
+  "providerSettings", "saveProviderSettings", "setApiKey", "deleteApiKey", "testProvider", "textModels", "listModels", "draftSpec", "processAsset", "generateAudio", "enhancePrompt", "uploadToRoblox",
   "appInfo", "getPrefs", "setPrefs", "installToolchain", "revealDataDir", "saveBlenderAddon", "importInbox", "reopenTask", "agentProfiles", "studioScriptSource", "buildGenerate", "buildSave", "setTags", "importAssets", "exportAsset", "regenerate",
   "studioStatus", "studioApprove", "studioDeny", "studioNewCode", "studioInstallPlugin",
 ] as const satisfies ReadonlyArray<keyof InvokeApi>;

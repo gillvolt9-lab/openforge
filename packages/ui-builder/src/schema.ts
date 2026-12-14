@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { CLASSES, TWEENABLE, type PropType } from "./props.js";
 
-export const MAX_NODES = 400;
+export const MAX_NODES = 800;
 export const MAX_DEPTH = 12;
 
 export interface UiNode {

@@ -1,4 +1,4 @@
-import type { AssetCategory, ImageGenerationRequest, Model3DRequest, ProviderCapabilities } from "@openforge/shared-types";
+import type { AssetCategory, AudioRequest, ImageGenerationRequest, Model3DRequest, ProviderCapabilities } from "@openforge/shared-types";
 
 export interface GeneratedFile {
   /** Raw bytes of the produced file. */
@@ -44,6 +44,13 @@ export interface ImageProvider {
   /** Estimated cost of a request in USD, or undefined when no pricing data is available. */
   estimateCostUsd?(req: ImageGenerationRequest): number | undefined;
   generateImage(req: ImageGenerationRequest, ctx: ProviderContext): Promise<{ files: GeneratedFile[]; usage?: UsageReport }>;
+}
+
+/** Contract for sound and music providers. */
+export interface AudioProvider {
+  capabilities(): ProviderCapabilities;
+  testConnection(): Promise<{ ok: boolean; message: string }>;
+  generateAudio(req: AudioRequest, ctx: ProviderContext): Promise<{ files: GeneratedFile[]; usage?: UsageReport }>;
 }
 
 /** Contract for 3D providers. Outputs must be GLB; the engine inspects and validates them. */

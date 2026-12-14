@@ -44,6 +44,8 @@ export function Wireframe({ mesh }: { mesh: Mesh }) {
 export function Builder3D() {
   const assets = useAsync(() => api.listAssets(), [], 2000);
   const jobs = useAsync(() => api.jobs(), [], 700);
+  const dash = useAsync(() => api.dashboard(), [], 5000);
+  const mockOnly = !dash.data?.providers.some((p) => p.assetCategories.includes("model3d") && !p.synthetic);
   const blender = useAsync(() => api.blender(), []);
   const models = (assets.data ?? []).filter((a) => a.category === "model3d");
   const [sel, setSel] = useState<string>();
@@ -60,7 +62,7 @@ export function Builder3D() {
 
   return (
     <Page title="3D Builder" subtitle="Generate or import GLB models, inspect them, clean up with Blender">
-      <div role="note" className="mb-4 rounded border border-gold-700 bg-gold-500/10 px-4 py-2.5 text-gold-400">Only the <b>mock 3D provider</b> exists: it emits placeholder boxes, not models of your prompt. Inspection and Blender cleanup are real.</div>
+      {mockOnly && <div role="note" className="mb-4 rounded border border-gold-700 bg-gold-500/10 px-4 py-2.5 text-gold-400">Only the <b>mock 3D provider</b> exists: it emits placeholder boxes, not models of your prompt. Add Meshy in Settings for real models. Inspection and Blender cleanup are real.</div>}
       {err && <p className="mb-3 text-bad">{err}</p>}
       <div className="grid grid-cols-[320px_1fr] gap-4">
         <div className="space-y-4">

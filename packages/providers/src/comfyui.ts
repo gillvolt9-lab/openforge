@@ -30,16 +30,34 @@ export interface ComfyConfig {
 
 const ASPECT: Record<string, [number, number]> = { "1:1": [1, 1], "16:9": [16, 9], "9:16": [9, 16], "4:3": [4, 3], "3:4": [3, 4] };
 
-/** Standard checkpoint text-to-image graph made of ComfyUI core nodes. */
-const TXT2IMG: Record<string, unknown> = {
-  "4": { class_type: "CheckpointLoaderSimple", inputs: { ckpt_name: "{{checkpoint}}" } },
-  "5": { class_type: "EmptyLatentImage", inputs: { width: "{{width}}", height: "{{height}}", batch_size: "{{batch}}" } },
-  "6": { class_type: "CLIPTextEncode", inputs: { text: "{{prompt}}", clip: ["4", 1] } },
-  "7": { class_type: "CLIPTextEncode", inputs: { text: "{{negative}}", clip: ["4", 1] } },
-  "3": { class_type: "KSampler", inputs: { seed: "{{seed}}", steps: 20, cfg: 7, sampler_name: "euler", scheduler: "normal", denoise: 1, model: ["4", 0], positive: ["6", 0], negative: ["7", 0], latent_image: ["5", 0] } },
-  "8": { class_type: "VAEDecode", inputs: { samples: ["3", 0], vae: ["4", 2] } },
-  "9": { class_type: "SaveImage", inputs: { filename_prefix: "openforge", images: ["8", 0] } },
-};
+const sampler = (model: string, latent: [string, number], steps: number, denoise: number) => ({
+  class_type: "KSampler", inputs: { seed: "{{seed}}", steps, cfg: 7, sampler_name: "dpmpp_2m", scheduler: "karras", denoise, model: [model, 0], positive: ["6", 0], negative: ["7", 0], latent_image: latent },
+});
+
+/**
+ * Text-to-image from ComfyUI core nodes. Checkpoints draw badly far above the size they were trained
+ * on, so above that the image is composed small and then enlarged and re-detailed in a second pass.
+ */
+export function txt2img(checkpoint: string, width: number, height: number): { graph: Record<string, unknown>; width: number; height: number } {
+  const native = /xl|pony/i.test(checkpoint) ? 1024 : 512;
+  const scale = Math.max(width, height) / native;
+  const twoPass = scale > 1.2;
+  const shrink = (v: number) => (twoPass ? Math.max(64, Math.round(v / scale / 8) * 8) : v);
+  const graph: Record<string, unknown> = {
+    "4": { class_type: "CheckpointLoaderSimple", inputs: { ckpt_name: "{{checkpoint}}" } },
+    "5": { class_type: "EmptyLatentImage", inputs: { width: "{{width}}", height: "{{height}}", batch_size: "{{batch}}" } },
+    "6": { class_type: "CLIPTextEncode", inputs: { text: "{{prompt}}", clip: ["4", 1] } },
+    "7": { class_type: "CLIPTextEncode", inputs: { text: "{{negative}}", clip: ["4", 1] } },
+    "3": sampler("4", ["5", 0], 28, 1),
+    "8": { class_type: "VAEDecode", inputs: { samples: [twoPass ? "11" : "3", 0], vae: ["4", 2] } },
+    "9": { class_type: "SaveImage", inputs: { filename_prefix: "openforge", images: ["8", 0] } },
+  };
+  if (twoPass) {
+    graph["10"] = { class_type: "LatentUpscaleBy", inputs: { samples: ["3", 0], upscale_method: "bislerp", scale_by: Math.round(scale * 1000) / 1000 } };
+    graph["11"] = sampler("4", ["10", 0], 18, 0.5);
+  }
+  return { graph, width: shrink(width), height: shrink(height) };
+}
 
 /** Servers this process started, so each is launched once and stopped when the process exits. */
 const started = new Map<string, ChildProcess>();
@@ -94,9 +112,17 @@ export class ComfyUiProvider implements ImageProvider {
       const child = spawn(python, ["main.py", "--listen", url.hostname === "localhost" ? "127.0.0.1" : url.hostname, "--port", url.port || "8188"], { cwd: dir, stdio: "ignore" });
       child.unref(); // must not keep a gateway process alive; the exit hook below stops it
       started.set(this.base, child);
+      // "exit" does not fire when a signal ends the process: stop the server, then let the signal take effect.
       const stop = () => void child.kill();
+      const signals = ["SIGINT", "SIGTERM"] as const;
+      const onSignal = (signal: NodeJS.Signals) => { stop(); process.kill(process.pid, signal); };
       process.once("exit", stop);
-      child.once("exit", () => { started.delete(this.base); process.removeListener("exit", stop); });
+      for (const s of signals) process.once(s, onSignal);
+      child.once("exit", () => {
+        started.delete(this.base);
+        process.removeListener("exit", stop);
+        for (const s of signals) process.removeListener(s, onSignal);
+      });
       child.once("error", () => started.delete(this.base));
     }
     const deadline = Date.now() + (this.cfg.startWaitMs ?? 120_000);
@@ -127,10 +153,12 @@ export class ComfyUiProvider implements ImageProvider {
       checkpoint = (await this.checkpoints())[0] ?? "";
       if (!checkpoint) throw new ProviderError("ComfyUI has no checkpoint. Put a .safetensors file in ComfyUI/models/checkpoints.", false);
     }
-    const prompt = fillWorkflow(this.cfg.workflow ?? TXT2IMG, {
+    const size = { width: round8(aw * scale), height: round8(ah * scale) };
+    const builtIn = this.cfg.workflow ? undefined : txt2img(checkpoint, size.width, size.height);
+    const prompt = fillWorkflow(this.cfg.workflow ?? builtIn!.graph, {
       checkpoint,
       prompt: req.prompt, negative: req.negativePrompt ?? "", seed: req.seed ?? Math.floor(Math.random() * 2 ** 31),
-      width: round8(aw * scale), height: round8(ah * scale), batch: req.count,
+      width: builtIn?.width ?? size.width, height: builtIn?.height ?? size.height, batch: req.count,
     });
     const queued = await request(`${this.base}/prompt`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt, client_id: crypto.randomUUID() }),
@@ -141,7 +169,7 @@ export class ComfyUiProvider implements ImageProvider {
     const onAbort = () => { void fetch(`${this.base}/interrupt`, { method: "POST" }).catch(() => undefined); };
     ctx.signal.addEventListener("abort", onAbort, { once: true });
     try {
-      const deadline = Date.now() + (this.cfg.maxWaitMs ?? 10 * 60_000);
+      const deadline = Date.now() + (this.cfg.maxWaitMs ?? 20 * 60_000);
       type Out = { images?: Array<{ filename: string; subfolder: string; type: string }> };
       let outputs: Record<string, Out> | undefined;
       while (!outputs) {

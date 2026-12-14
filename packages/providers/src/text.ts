@@ -2,6 +2,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { ProviderError } from "@openforge/generation-engine";
 import { request, scrub } from "./http.js";
+import { ElevenLabsProvider, MeshyProvider } from "./media.js";
 import { checkBaseUrl, PRESETS, testMessage, type PresetId } from "./presets.js";
 
 export interface TextModel {
@@ -40,6 +41,11 @@ export async function listModels(cfg: Omit<TextConfig, "model">): Promise<string
 export async function testAccount(cfg: Omit<TextConfig, "model">): Promise<{ ok: boolean; message: string }> {
   try {
     const base = checkBaseUrl(cfg.baseUrl);
+    if (PRESETS[cfg.preset].media) {
+      const media = { id: cfg.id, baseUrl: base, apiKey: cfg.apiKey ?? "" };
+      if (!cfg.apiKey) throw new Error("Store an API key first.");
+      return (PRESETS[cfg.preset].media === "model3d" ? new MeshyProvider(media) : new ElevenLabsProvider(media)).testConnection();
+    }
     if (cfg.preset === "openrouter") await (await request(`${base}/key`, { headers: auth(cfg.apiKey), timeoutMs: 15_000, secrets: cfg.apiKey ? [cfg.apiKey] : [] })).arrayBuffer();
     else await listModels(cfg);
     return { ok: true, message: testMessage(PRESETS[cfg.preset].label, base, !!cfg.apiKey) };

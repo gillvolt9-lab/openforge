@@ -20,16 +20,22 @@ Classes: **VERIFIED** (tested against the real runtime it targets) · **IMPLEMEN
 | Script-change review | VERIFIED | Approval card shows a line diff against the script as it is in Studio (diff unit-tested; not exercised against a live Studio) |
 | Studio plugin inside Roblox Studio | VERIFIED | `scripts/studio-live.mjs`: 18/18 operations in real Studio on a blank local place (pairing, typed properties, scripts, stale-write refusal, delete). Undo (Ctrl+Z) and the in-app approval against a live Studio were not exercised |
 | Studio debugger / breakpoints / viewport capture | MISSING | |
-| UI spec → Luau | VERIFIED | Build script ran in a real Studio runtime (detached); runtime interactions not exercised in a running game |
+| UI spec → Luau | VERIFIED | Build scripts ran in real Studio |
+| Designed screens (8 screens, 6 themes) | VERIFIED (one theme each) | All 8 built and looked at in real Studio on a desktop viewport; in a play test the shop's Buy and close buttons worked. Other themes and phone sizes: validated by tests, not looked at in Studio |
 | UI Builder editing | PARTIAL | JSON editor + preview; no drag/drop hierarchy or property inspector |
 | Lune / Selene / Rojo checks | VERIFIED | Real tools |
 | Luau type checking | MISSING | |
 | Image generation: mock | MOCKED | Synthetic gradients, labelled everywhere |
-| Image generation: local ComfyUI | VERIFIED | Real ComfyUI with Stable Diffusion 1.5 on Apple Silicon, from the packaged app, which starts the server itself. Custom workflow files: tested against a fake only |
+| Cut-out, sheet split, texture maps | VERIFIED (cut-out), IMPLEMENTED (others) | Cut-out looked at on a real render: clean, but holes enclosed by the object stay. Split and texture maps tested on synthetic images only. Normal and roughness are estimates from brightness |
+| 3D: Meshy | IMPLEMENTED | Built to Meshy's published API, tested against a local fake. Never called with a real key |
+| Sound and music: ElevenLabs | IMPLEMENTED | Same: never called with a real key |
+| Upload to Roblox (Open Cloud) | IMPLEMENTED | Same: nothing has been uploaded |
+| Rigging, animation generation, skyboxes, GUI from a picture | MISSING | ForgeGUI offers these; OpenForge does not |
+| Image generation: local ComfyUI | VERIFIED | Real ComfyUI with Stable Diffusion 1.5 on Apple Silicon, from the packaged app, which starts the server itself. On a 16 GB Mac a 768px two-pass render took about 3.5 minutes; 1024px did not finish in 8 minutes. Custom workflow files: tested against a fake only |
 | Image generation: OpenAI, OpenRouter, Gemini | IMPLEMENTED | Built to the vendors' published request shapes, tested against local fakes. Never called with a real key |
 | Image generation: NVIDIA | IMPLEMENTED (least certain) | NVIDIA's reference page refused automated access; the request follows independent working clients. Never called with a real key |
 | Text models: Ollama | VERIFIED (small model is unreliable) | `qwen2.5:3b` ran for real; see the drafting row |
-| "Describe it" drafting | PARTIAL | With `qwen2.5:3b` locally: animation passes; scene is hit and miss (one pass, one failure); UI failed every run (it writes names where child objects belong). Not yet run with any hosted model |
+| "Describe it" drafting | PARTIAL | With `qwen2.5:3b` locally: designed screens passed 3 of 3 on the first try; animation passes; scene is hit and miss; the "free layout" UI option failed every run. Not yet run with any hosted model |
 | Text models: OpenAI, Anthropic, Gemini, OpenRouter, NVIDIA, custom | IMPLEMENTED | Anthropic through the official SDK. Never called with a real key |
 | Variations, export | IMPLEMENTED | New-seed variation and export from the library. Reference-image conditioning: MISSING |
 | Visual profile | VERIFIED | Local logic; providers receive it as prompt text only |
@@ -38,8 +44,9 @@ Classes: **VERIFIED** (tested against the real runtime it targets) · **IMPLEMEN
 | GLB inspection, Blender cleanup | VERIFIED | Real Blender 5.3 |
 | Blender add-on | VERIFIED | Real Blender 5.3 headless: inspect, cleanup/decimate, send to project inbox; app imports it. The sidebar panel was not clicked by hand |
 | Scene/Object builder | VERIFIED (Lune) | Generated code builds the right instances under `@lune/roblox`; not run in real Studio. No drag gizmos, meshes or terrain |
-| Animation builder | VERIFIED (Lune) | Builds a real KeyframeSequence (R15/R6); not played or published in Studio. Preview is an approximate stick figure |
-| Audio, texture/PBR, character, animation generation | MISSING | |
+| Animation builder | VERIFIED | Creates a real KeyframeSequence; in Studio, Roblox's animator loaded and played one. R6 output not looked at; not published as an asset |
+| Motion library and smoothing (14 R15 motions) | VERIFIED (poses) | Every motion posed on a real R15 rig at seven moments and looked at; not judged by an animator or watched in a running game |
+| AI character and animation generation | MISSING | |
 | API keys in macOS Keychain | VERIFIED | Store, replace and delete run with a dummy value, then removed |
 | Spend limits, usage ledger | MOCKED | Against fake provider responses with user-set prices |
 | Windows / Linux desktop | VERIFIED (launch and core flows) | CI builds both and drives the packaged app: project, gateway, builders, mock generation, restart persistence. Luau checks and the Studio flow are skipped there (no tools). Unsigned; no OS credential store (env vars only); never used by a person |

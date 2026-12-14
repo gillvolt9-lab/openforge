@@ -5,9 +5,9 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { Project } from "@openforge/core";
 import { buildWorkspace } from "@openforge/gateway";
 import { tmpDir } from "./helpers.js";
-import { encodePng } from "@openforge/generation-engine";
-import { ApiImageProvider, ComfyUiProvider, EnvCredentialStore, PRESETS, ProviderConfigFile, buildProviders, saveProviderConfig, testAccount, testMessage, textModel, type ImageFlavor } from "@openforge/providers";
-import { EXAMPLES, draftSpec, extractJson, validateAnimation, validateScene, validateSpec } from "@openforge/ui-builder";
+import { AssetStore, GenerationEngine, encodePng } from "@openforge/generation-engine";
+import { ApiImageProvider, ComfyUiProvider, EnvCredentialStore, PRESETS, ProviderConfigFile, imageFile, txt2img, buildProviders, saveProviderConfig, testAccount, testMessage, textModel, type ImageFlavor } from "@openforge/providers";
+import { EXAMPLES, designAnimation, designScreen, draftSpec, extractJson, validateAnimation, validateScene, validateSpec } from "@openforge/ui-builder";
 
 const png = encodePng(4, 4, new Uint8Array(64).fill(100)).toString("base64");
 const KEY = "nvapi-test-SECRETSECRET1234";
@@ -146,6 +146,26 @@ describe("default image provider", () => {
   });
 });
 
+describe("image quality", () => {
+  it("composes near the model's native size, then enlarges and re-details", () => {
+    const big = txt2img("v1-5.safetensors", 1024, 576);
+    expect([big.width, big.height]).toEqual([512, 288]);
+    expect(big.graph["10"]).toMatchObject({ class_type: "LatentUpscaleBy", inputs: { scale_by: 2 } });
+    expect(big.graph["8"]).toMatchObject({ inputs: { samples: ["11", 0] } });
+    expect(txt2img("v1-5.safetensors", 512, 512).graph["10"]).toBeUndefined();
+    expect(txt2img("sd_xl_base.safetensors", 1024, 1024).graph["10"]).toBeUndefined();
+  });
+  it("adds the preset's wording to what the provider receives, not to what is recorded", async () => {
+    const seen: any[] = [];
+    const engine = new GenerationEngine(new AssetStore(Project.open(tmpDir(), { init: true })));
+    engine.register({ capabilities: () => ({ id: "spy", displayName: "spy", synthetic: true, assetCategories: ["image"], models: ["m"], supportsCancel: false, requiresCredentials: false }), testConnection: async () => ({ ok: true, message: "" }), generateImage: async (req) => { seen.push(req); return { files: [imageFile(Buffer.from(png, "base64"), "m", "spy")] }; } }, { default: true });
+    const job = await engine.waitFor(engine.submitImage({ prompt: "a sword", preset: "icon" }).id);
+    expect(seen[0].prompt).toMatch(/^a sword, game item icon/);
+    expect(seen[0].negativePrompt).toContain("watermark");
+    expect(job.request.prompt).toBe("a sword");
+  });
+});
+
 describe("ComfyUI auto-start", () => {
   it("leaves a running server alone, and says what is missing otherwise", async () => {
     const f = await fake(() => ({ body: {} }));
@@ -156,8 +176,15 @@ describe("ComfyUI auto-start", () => {
 
 describe("drafting specs from a description", () => {
   const good = { schemaVersion: 1, root: { class: "ScreenGui", name: "Shop", props: {}, children: [] } };
+  it("turns a content brief into a designed screen", async () => {
+    const out = await draftSpec("ui", "a pet shop", async () => JSON.stringify({ screen: "shop", title: "Pet Shop", theme: "no-such-theme", items: [{ name: "Dog", price: 50, icon: "🐶", rarity: "mythic" }] }));
+    const json = JSON.stringify(out.spec);
+    expect(out.attempts).toBe(1);
+    expect(json).toContain("Pet Shop");
+    expect(json).toContain("Buy_Dog");
+  });
   it("shows the model examples that pass the real validators", () => {
-    expect(() => { validateSpec(EXAMPLES.ui); validateScene(EXAMPLES.scene); validateAnimation(EXAMPLES.animation); }).not.toThrow();
+    expect(() => { validateSpec(designScreen(EXAMPLES.ui)); validateSpec(EXAMPLES["ui-freeform"]); validateScene(EXAMPLES.scene); validateAnimation(designAnimation(EXAMPLES.animation)); }).not.toThrow();
   });
   it("reads JSON wrapped in reasoning and code fences", () => {
     expect(extractJson('<think>{no}</think>Sure!\n```json\n{"a":1}\n```')).toEqual({ a: 1 });
@@ -165,7 +192,7 @@ describe("drafting specs from a description", () => {
   it("sends validator errors back until the spec is valid", async () => {
     const prompts: string[] = [];
     const replies = ['{"schemaVersion":1,"root":{"class":"Nope","name":"x"}}', JSON.stringify(good)];
-    const out = await draftSpec("ui", "a shop", async (_s, user) => { prompts.push(user); return replies.shift()!; });
+    const out = await draftSpec("ui-freeform", "a shop", async (_s, user) => { prompts.push(user); return replies.shift()!; });
     expect(out).toEqual({ spec: good, attempts: 2 });
     expect(prompts[1]).toContain("rejected");
   });

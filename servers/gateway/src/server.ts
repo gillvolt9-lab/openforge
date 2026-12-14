@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { ImageGenerationRequest, Model3DRequest, type PermissionLevel } from "@openforge/shared-types";
+import { ImageGenerationRequest, Model3DRequest, type PermissionLevel, AudioRequest } from "@openforge/shared-types";
 import fs from "node:fs";
 import path from "node:path";
 import { HandoffInput, VisualProfileEdit } from "@openforge/shared-types";
@@ -9,9 +9,9 @@ import { runChecks } from "@openforge/checks";
 import { BridgeClient, BridgeError, OPS, type OpRecord } from "@openforge/bridge";
 import { openforgeHome } from "@openforge/providers";
 import { blenderCleanup, findBlender, inspectGlb } from "@openforge/model-tools";
-import { generateAnimation, generateLuau, generateScene, lintSpec, validateSpec } from "@openforge/ui-builder";
+import { generateAnimation, generateLuau, generateScene, lintSpec, validateSpec, designScreen, SCREENS, THEME_NAMES, designAnimation, MOTION_NAMES } from "@openforge/ui-builder";
 import { PathError, TaskError, type EventLog, type PermissionPolicy, type Project, type TaskStore, type UsageLedger, type VisualProfile } from "@openforge/core";
-import { AssetStore, type GenerationEngine } from "@openforge/generation-engine";
+import { AssetStore, type GenerationEngine, processAsset, ASSET_OPERATIONS } from "@openforge/generation-engine";
 
 export interface GatewayDeps {
   project: Project;
@@ -155,6 +155,24 @@ export function createGateway(deps: GatewayDeps): McpServer {
   }, (r) => r.assets.length > 0 && r.assets.every((x) => store.verify(x))));
 
 
+  server.registerTool("openforge_generate_audio", {
+    title: "Generate sound effect or music",
+    description: "Submit an audio job through the configured provider and wait for it. Requires 'modify'. Output is a pending-approval MP3 asset.",
+    inputSchema: AudioRequest.shape,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }, (a) => guarded("openforge_generate_audio", "modify", a, async () => {
+    const done = await engine.waitFor(engine.submitAudio(a).id);
+    if (done.status !== "succeeded") throw new Error(`Generation ${done.status}: ${done.error ?? "no detail"}`);
+    return { jobId: done.id, provider: done.provider, assets: done.assets };
+  }, (r) => r.assets.length > 0 && r.assets.every((x) => store.verify(x))));
+
+  server.registerTool("openforge_process_image", {
+    title: "Process an image asset",
+    description: "Local pixel operations on a PNG in the library; results are new assets. cutout: transparent background (needs one object on a plain background). split: separate a sprite sheet into sprites. texture: tiling colour map plus normal (OpenGL) and roughness maps estimated from brightness.",
+    inputSchema: { id: z.string(), operation: z.enum(ASSET_OPERATIONS) },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+  }, (a) => guarded("openforge_process_image", "modify", a, () => ({ assets: processAsset(store, a.id, a.operation) }), (r) => r.assets.every((x) => store.verify(x))));
+
   server.registerTool("openforge_generate_model", {
     title: "Generate 3D model asset",
     description: "Submit a 3D generation job through the provider abstraction and wait for it. Requires 'modify'. Output is a GLB saved as a pending-approval asset with measured geometry (triangles, size in metres, materials, issues). `synthetic: true` means a mock placeholder box, not an AI model of your prompt. Generated models are not production-ready: inspect and clean them up first.",
@@ -224,6 +242,18 @@ export function createGateway(deps: GatewayDeps): McpServer {
   }, (a) => guarded("openforge_run_checks", "read", a, () => runChecks(project, { checks: a.checks, path: a.path })));
 
   const SpecArg = z.unknown().describe("UI spec: { schemaVersion: 1, root: ScreenGui node }");
+  server.registerTool("openforge_ui_design", {
+    title: "Design a polished game screen",
+    description: `Build a styled Roblox UI spec from content alone; prefer this over writing instance trees by hand. brief: {screen: ${SCREENS.join("|")}, title, subtitle?, theme?: ${THEME_NAMES.join("|")}, accent?: "#RRGGBB", currency?, items?: [{name, detail?, price?, value?, icon? (emoji or rbxassetid://N), rarity?: common|rare|epic|legendary, progress?: 0..1}], buttons?: [{label, style?: primary|secondary|danger}]}. Pass the returned spec to openforge_ui_generate or openforge_ui_save.`,
+    inputSchema: { brief: z.unknown().describe("Screen content") }, annotations: { readOnlyHint: true },
+  }, (a) => guarded("openforge_ui_design", "read", a, () => ({ spec: designScreen(a.brief) })));
+
+  server.registerTool("openforge_animation_design", {
+    title: "Design a high-quality R15 animation",
+    description: `Get an authored motion with anticipation, weight and follow-through instead of writing keyframes: {motion: ${MOTION_NAMES.join("|")}, speed?: 0.25..3, intensity?: 0.3..1.6, loop?, name?}. Pass the returned spec to openforge_animation_generate.`,
+    inputSchema: { brief: z.unknown().describe("Motion choice") }, annotations: { readOnlyHint: true },
+  }, (a) => guarded("openforge_animation_design", "read", a, () => ({ spec: designAnimation(a.brief) })));
+
   server.registerTool("openforge_ui_validate", {
     title: "Validate UI spec",
     description: "Validate a structured Roblox UI spec and return design warnings (mobile touch targets, scaling, legibility). Supported classes: ScreenGui, Frame, ScrollingFrame, TextLabel, TextButton, ImageLabel, ImageButton, UIListLayout, UIGridLayout, UIPadding, UIStroke, UICorner, UIGradient, UIAspectRatioConstraint, UISizeConstraint, UITextSizeConstraint. Values: UDim2 [xs,xo,ys,yo], UDim [s,o], Vector2 [x,y], Color3 '#RRGGBB'.",

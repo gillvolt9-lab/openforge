@@ -13,6 +13,8 @@ Open **Settings**, choose a provider, **Add provider**, fill in a model, paste y
 | Ollama | yes | no | Local, no key |
 | Custom | yes | yes | Any OpenAI-compatible URL (Groq, Mistral, Together, LM Studio, ...) |
 | ComfyUI | no | yes | Local, no key |
+| Meshy | no | no | 3D models (GLB, at most 20,000 triangles) |
+| ElevenLabs | no | no | Sound effects and music (MP3) |
 
 Add the same provider twice to keep two accounts or two models. Model names are yours to enter: none is hard-coded except the Anthropic default, because vendors retire models.
 
@@ -20,6 +22,15 @@ Add the same provider twice to keep two accounts or two models. Model names are 
 
 ### Local ComfyUI
 Install [ComfyUI](https://github.com/Comfy-Org/ComfyUI) with a `.venv` inside its folder and put a checkpoint in `models/checkpoints`. In Settings, **Use it** (found automatically in `~/ComfyUI`) or enter the folder. OpenForge starts it when needed and stops it on quit. A custom API-format workflow may use `{{prompt}} {{negative}} {{seed}} {{width}} {{height}} {{batch}} {{checkpoint}}`.
+
+### Upload to Roblox
+In Settings, enter your Roblox user id (or a group id) and an Open Cloud API key with asset read and write access. **Upload to Roblox** on a library asset then works (PNG, JPEG, GLB, FBX, MP3, OGG, WAV, up to 20 MB). Every upload asks you to confirm: it goes to moderation, counts against your quota, and OpenForge cannot remove it. The result is an `rbxassetid://` you can use as an item icon in a designed screen. Agents cannot upload.
+
+### Image tools
+In the Asset Library, **Cut out** removes a plain background, **Split** separates a sheet into sprites, and **Texture maps** makes a tiling colour map with normal and roughness estimated from brightness. They are pixel operations, not AI: busy backgrounds will not separate.
+
+### Image quality
+**Kind of art** in AI Studio (icon, character, environment, texture, thumbnail) adds wording that lifts the result. The built-in ComfyUI workflow composes at the checkpoint's native size, then enlarges and re-details; 1024px takes several times longer than 512px. The checkpoint matters most: a fine-tuned or larger one in `models/checkpoints` (set its file name in Settings) will beat the base Stable Diffusion 1.5.
 
 ### Small local text models
 Models of a few billion parameters often return invalid specs, especially for UI. Use a larger local model or a hosted one if drafting keeps failing.

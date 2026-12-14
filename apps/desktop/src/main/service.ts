@@ -10,9 +10,9 @@ import { EventLog, Project } from "@openforge/core";
 import { buildWorkspace, type Workspace } from "@openforge/gateway";
 import { blenderCleanup, extractMesh, findBlender } from "@openforge/model-tools";
 import { toolchainDir, toolEnv } from "@openforge/checks";
-import { comfyPython, defaultCredentialStore, listModels, loadProviderConfig, openforgeHome, PRESETS, saveProviderConfig, testAccount, ProviderConfigFile, type Connection } from "@openforge/providers";
-import { draftSpec, generateAnimation, generateLuau, generateScene, lintSpec, validateSpec } from "@openforge/ui-builder";
-import type { Job } from "@openforge/generation-engine";
+import { comfyPython, defaultCredentialStore, listModels, loadProviderConfig, openforgeHome, PRESETS, saveProviderConfig, testAccount, uploadToRoblox, ProviderConfigFile, type Connection } from "@openforge/providers";
+import { designScreen, draftSpec, extractJson, SAMPLES, generateAnimation, generateLuau, generateScene, lintSpec, validateSpec } from "@openforge/ui-builder";
+import { processAsset, type AssetOperation, type Job } from "@openforge/generation-engine";
 import type { VisualReference } from "@openforge/shared-types";
 import { PrefsStore } from "./prefs.js";
 import type { AgentView, CheckView, Dashboard, GatewaySnippets, JobView, ProviderSettings, QaRun, TaskContextView, ToolchainItem, ToolView, UiResult } from "../shared/api.js";
@@ -23,10 +23,6 @@ const NODE = process.env.OPENFORGE_NODE ?? process.execPath;
 const nodeEnv = (): Record<string, string> => ({ ...(process.env as Record<string, string>), ELECTRON_RUN_AS_NODE: "1" });
 const HOME_STATE = openforgeHome();
 const ACTOR = "desktop-user";
-
-const FALLBACK_SPEC = { schemaVersion: 1, root: { class: "ScreenGui", name: "HudGui", props: { ResetOnSpawn: false }, children: [
-  { class: "TextLabel", name: "Title", props: { Text: "Hello OpenForge", Size: [0, 240, 0, 40], Position: [0.5, 0, 0, 24], AnchorPoint: [0.5, 0], BackgroundTransparency: 1, TextColor3: "#E3B866", Font: "GothamBold", TextSize: 22 } },
-] } };
 
 interface Active extends Workspace { project: Project; log: EventLog }
 
@@ -178,8 +174,9 @@ export class Service {
   async assetThumb(id: string): Promise<string | null> {
     const ws = await this.need();
     const rec = ws.store.get(id);
-    if (!rec || rec.format !== "png") return null;
-    return `data:image/png;base64,${fs.readFileSync(ws.store.filePath(rec)).toString("base64")}`;
+    const mime = rec && ({ png: "image/png", jpg: "image/jpeg", webp: "image/webp", mp3: "audio/mpeg", ogg: "audio/ogg", wav: "audio/wav" } as Record<string, string>)[rec.format];
+    if (!rec || !mime || rec.bytes > 8 * 1024 * 1024) return null;
+    return `data:${mime};base64,${fs.readFileSync(ws.store.filePath(rec)).toString("base64")}`;
   }
 
   async setApproval(id: string, state: "approved" | "rejected" | "pending") {
@@ -213,6 +210,10 @@ export class Service {
     const ws = await this.need();
     return this.audit(ws, "asset.export", "modify", { id, destDir }, () => ws.store.exportTo(id, destDir));
   }
+  async processAsset(id: string, operation: AssetOperation) {
+    const ws = await this.need();
+    return this.audit(ws, `asset.${operation}`, "modify", { id }, () => processAsset(ws.store, id, operation), (made) => made.every((a) => ws.store.verify(a)));
+  }
   /** Same prompt, new seed: a variation of an existing generated asset. */
   async regenerate(id: string): Promise<JobView> {
     const ws = await this.need();
@@ -224,10 +225,54 @@ export class Service {
     return this.track(ws, "generate.variation", { assetId: id, seed }, job);
   }
 
-  async generate(prompt: string, aspectRatio: string, size: number, count: number, providerId?: string): Promise<JobView> {
+  async generate(prompt: string, aspectRatio: string, size: number, count: number, providerId?: string, preset?: string): Promise<JobView> {
     const ws = await this.need();
-    const args = { prompt, aspectRatio, size, count, ...(providerId ? { provider: providerId } : {}) };
+    const args = { prompt, aspectRatio, size, count, ...(providerId ? { provider: providerId } : {}), ...(preset ? { preset } : {}) };
     return this.track(ws, "generate.image", args, ws.engine.submitImage(args));
+  }
+
+  async generateAudio(prompt: string, kind: "sfx" | "music", seconds: number | null): Promise<JobView> {
+    const ws = await this.need();
+    const args = { prompt, kind, ...(seconds ? { seconds } : {}) };
+    return this.track(ws, "generate.audio", args, ws.engine.submitAudio(args));
+  }
+
+  async enhancePrompt(prompt: string): Promise<string> {
+    const ws = await this.need();
+    const first = ws.textModels.find((m) => m.id === ws.defaultText) ?? ws.textModels[0];
+    if (!first) throw new Error("Add a provider with a text model in Settings first.");
+    return this.audit(ws, "prompt.enhance", "read", { model: first.model }, async () => {
+      const reply = await first.complete('Rewrite a game-art request as one vivid image prompt under 60 words: subject, materials, colors, lighting, mood. Keep what was asked for; add nothing unrelated. Reply with JSON only: {"prompt": "..."}', prompt);
+      const better = (extractJson(reply) as { prompt?: unknown }).prompt;
+      if (typeof better !== "string" || !better.trim()) throw new Error("The model did not return a prompt.");
+      return better.trim().slice(0, 1000);
+    });
+  }
+
+  async assetInfo(id: string) {
+    const rec = (await this.need()).store.get(id);
+    if (!rec) throw new Error("Unknown asset.");
+    return rec;
+  }
+
+  async robloxAccount() {
+    const creator = loadProviderConfig().roblox;
+    const apiKey = await defaultCredentialStore().get("roblox");
+    if (!creator || !apiKey) throw new Error("Set up Roblox upload in Settings (your user or group id, and an Open Cloud API key).");
+    return { creator, apiKey };
+  }
+
+  /** Only reached after the confirmation dialog in main.ts. */
+  async uploadToRoblox(id: string) {
+    const ws = await this.need();
+    const rec = await this.assetInfo(id);
+    if (rec.synthetic) throw new Error("This is a mock placeholder, not something to upload.");
+    if (rec.robloxAssetId) throw new Error(`Already uploaded as rbxassetid://${rec.robloxAssetId}.`);
+    const { creator, apiKey } = await this.robloxAccount();
+    return this.audit(ws, "roblox.upload", "modify", { id }, async () => {
+      const out = await uploadToRoblox({ apiKey, creator, name: rec.prompt, description: "Made with OpenForge", data: fs.readFileSync(ws.store.filePath(rec)), format: rec.format });
+      return ws.store.setRobloxAssetId(id, out.assetId);
+    });
   }
 
   async generateModel(prompt: string, targetTriangles: number): Promise<JobView> {
@@ -378,10 +423,10 @@ export class Service {
   agentProfiles = async () => (await this.need()).tasks.agents();
 
   // ---- UI builder ----
-  async uiExample(): Promise<string> {
-    const candidates = [path.join(this.env.outDir, "resources/examples/shop-ui.spec.json"), this.repoRoot && path.join(this.repoRoot, "examples/shop-ui.spec.json")];
-    const f = candidates.find((c): c is string => !!c && fs.existsSync(c));
-    return f ? fs.readFileSync(f, "utf8") : JSON.stringify(FALLBACK_SPEC, null, 2);
+  async uiDesign(screen: string, theme: string): Promise<string> {
+    const sample = SAMPLES[screen as keyof typeof SAMPLES];
+    if (!sample) throw new Error(`Unknown screen "${screen}".`);
+    return JSON.stringify(designScreen({ ...sample, theme }), null, 2);
   }
   private parseSpec(json: string): unknown { try { return JSON.parse(json); } catch (e) { throw new Error(`Not valid JSON: ${(e as Error).message}`); } }
   async uiValidate(specJson: string): Promise<UiResult> {
@@ -458,11 +503,11 @@ export class Service {
     const creds = defaultCredentialStore();
     const cfg = loadProviderConfig();
     const keyPresent: Record<string, boolean> = {};
-    for (const c of cfg.connections) keyPresent[c.id] = !!(await creds.get(c.id));
+    for (const id of [...cfg.connections.map((c) => c.id), "roblox"]) keyPresent[id] = !!(await creds.get(id));
     const comfyDir = path.join(os.homedir(), "ComfyUI");
     return {
       config: cfg, keyPresent, credentialStore: creds.name,
-      presets: Object.entries(PRESETS).map(([id, p]) => ({ id, label: p.label, baseUrl: p.baseUrl, image: !!p.image, needsKey: p.needsKey, defaultTextModel: p.defaultTextModel, imageModelHint: p.imageModelHint })),
+      presets: Object.entries(PRESETS).map(([id, p]) => ({ id, label: p.label, baseUrl: p.baseUrl, image: !!p.image, media: p.media, needsKey: p.needsKey, defaultTextModel: p.defaultTextModel, imageModelHint: p.imageModelHint })),
       detectedComfyDir: fs.existsSync(comfyPython(comfyDir)) && fs.existsSync(path.join(comfyDir, "main.py")) ? comfyDir : null,
       canStoreKeys: process.platform === "darwin", warnings: ws.warnings, providers: ws.engine.listProviders(), usageTodayUsd: ws.usage.today(),
     };
@@ -475,7 +520,11 @@ export class Service {
     return this.settings();
   }
 
-  /** Keys are only accepted for connections that exist in the saved settings. */
+  /** Keys are only accepted for connections that exist in the saved settings (and for Roblox upload). */
+  private requireAccount(id: string): void {
+    if (id === "roblox" && loadProviderConfig().roblox) return;
+    this.connection(id);
+  }
   private connection(id: string): Connection {
     const found = loadProviderConfig().connections.find((c) => c.id === id);
     if (!found) throw new Error(`Save the connection "${id}" first.`);
@@ -487,7 +536,7 @@ export class Service {
   }
 
   async setApiKey(id: string, key: string) {
-    this.connection(id);
+    this.requireAccount(id);
     const creds = defaultCredentialStore();
     if (!creds.set) throw new Error(`Set OPENFORGE_KEY_${id.toUpperCase().replace(/[^A-Z0-9]/g, "_")} in the environment on this platform.`);
     await creds.set(id, key.trim());
@@ -495,7 +544,7 @@ export class Service {
     return this.settings();
   }
   async deleteApiKey(id: string) {
-    this.connection(id);
+    this.requireAccount(id);
     await defaultCredentialStore().delete?.(id);
     await this.rebuild();
     return this.settings();
@@ -518,7 +567,7 @@ export class Service {
   }
 
   /** Ask a text model for a spec. It is validated like any hand-written one; nothing is run or saved here. */
-  async draftSpec(kind: "ui" | "scene" | "animation", description: string, connectionId: string) {
+  async draftSpec(kind: "ui" | "ui-freeform" | "scene" | "animation", description: string, connectionId: string) {
     const ws = await this.need();
     const model = ws.textModels.find((m) => m.id === connectionId);
     if (!model) throw new Error("That text model is not configured. Add one in Settings.");

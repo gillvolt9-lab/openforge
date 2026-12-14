@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 (2026-12-14)
+- Designed screens: shop, inventory, daily rewards, settings, leaderboard, pop-up, main menu and HUD in six themes, built from content alone. In the UI Builder, "Describe it", and the `openforge_ui_design` MCP tool.
+- Image "kind of art" presets; the built-in ComfyUI workflow now composes at the model's native size, then enlarges and re-details.
+- UI preview draws gradients, strokes, layouts and size limits.
+- Local image tools: transparent cut-out, sprite-sheet split, tiling colour/normal/roughness maps.
+- Animation quality: smooth curves with follow-through baked to 30 fps, and 14 authored R15 motions (walk, run, jump, attacks, emotes) with anticipation and weight shifts. Generated scripts are far shorter (long ones had exceeded Studio's 200,000-character limit).
+- 3D through Meshy, sound effects and music through ElevenLabs, upload to Roblox through Open Cloud, and "Enhance prompt".
+- Fixed: releasing a button while hovering left it looking pressed.
+
 ## 0.3.0 (2026-12-14)
 - Any API provider: OpenAI, Anthropic, Gemini, OpenRouter, NVIDIA, Ollama and custom OpenAI-compatible services, several connections at once, keys in the Keychain.
 - "Describe it" in the UI, scene and animation builders.

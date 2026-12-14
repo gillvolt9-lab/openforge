@@ -30,7 +30,6 @@ for (const pkg of ["checks", "model-tools"]) {
 }
 fs.mkdirSync(r("out/resources"), { recursive: true });
 fs.copyFileSync(path.join(repo, "rokit.toml"), r("out/resources/rokit.toml"));
-fs.cpSync(path.join(repo, "examples"), r("out/resources/examples"), { recursive: true });
 // The Studio plugin needs Rojo; without it the app still builds and says the plugin is not bundled.
 try {
   fs.mkdirSync(r("out/resources/plugin"), { recursive: true });

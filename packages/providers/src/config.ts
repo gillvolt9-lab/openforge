@@ -2,10 +2,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import type { ImageProvider } from "@openforge/generation-engine";
+import type { AudioProvider, ImageProvider, Model3DProvider } from "@openforge/generation-engine";
 import { ComfyUiProvider } from "./comfyui.js";
 import type { CredentialStore } from "./credentials.js";
 import { ApiImageProvider } from "./images.js";
+import { ElevenLabsProvider, MeshyProvider } from "./media.js";
 import { PRESET_IDS, PRESETS } from "./presets.js";
 import { textModel, type TextModel } from "./text.js";
 
@@ -40,6 +41,8 @@ export const ProviderConfigFile = z.preprocess((raw) => {
 }, z.object({
   connections: z.array(Connection).max(30).default([]).refine((c) => new Set(c.map((x) => x.id)).size === c.length, "connection ids must be unique"),
   comfyui: ComfyConnection.optional(),
+  /** Who uploaded Roblox assets belong to. The Open Cloud key is stored under the account "roblox". */
+  roblox: z.object({ userId: z.string().regex(/^\d{1,20}$/).optional(), groupId: z.string().regex(/^\d{1,20}$/).optional() }).strict().optional(),
   defaultImage: z.string().optional(),
   defaultText: z.string().optional(),
   /** Daily cap on estimated spend (USD) across providers; enforced only where cost data exists. */
@@ -62,17 +65,24 @@ export function saveProviderConfig(cfg: unknown, file = defaultConfigPath()): vo
   fs.writeFileSync(file, JSON.stringify(parsed, null, 2) + "\n", { mode: 0o600 });
 }
 
-export interface BuiltProviders { providers: ImageProvider[]; text: TextModel[]; warnings: string[]; spendLimitUsdPerDay?: number; defaultImage?: string; defaultText?: string }
+export interface BuiltProviders { providers: Array<ImageProvider | Model3DProvider | AudioProvider>; text: TextModel[]; warnings: string[]; spendLimitUsdPerDay?: number; defaultImage?: string; defaultText?: string }
 
 /** Instantiate every configured provider that has what it needs; explain what was skipped. */
 export async function buildProviders(cfg: ProviderConfigFile, creds: CredentialStore): Promise<BuiltProviders> {
-  const providers: ImageProvider[] = [];
+  const providers: BuiltProviders["providers"] = [];
   const text: TextModel[] = [];
   const warnings: string[] = [];
   for (const c of cfg.connections) {
     const preset = PRESETS[c.preset];
     const apiKey = await creds.get(c.id);
     if (preset.needsKey && !apiKey) { warnings.push(`${c.id}: configured but no API key found in ${creds.name}.`); continue; }
+    if (preset.media) {
+      try {
+        const media = { id: c.id, baseUrl: c.baseUrl || preset.baseUrl, apiKey: apiKey! };
+        providers.push(preset.media === "model3d" ? new MeshyProvider(media) : new ElevenLabsProvider(media));
+      } catch (e) { warnings.push(`${c.id}: ${(e as Error).message}`); }
+      continue;
+    }
     const textName = c.textModel ?? preset.defaultTextModel;
     try {
       if (textName) text.push(textModel({ id: c.id, preset: c.preset, baseUrl: c.baseUrl || preset.baseUrl, model: textName, apiKey }));

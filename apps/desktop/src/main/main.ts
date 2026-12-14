@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { openforgeHome } from "@openforge/providers";
 import type { AppInfo, InvokeApi, PrefsView } from "../shared/api.js";
+import { ASSET_OPERATIONS } from "@openforge/generation-engine";
 import { z } from "zod";
 import { API_METHODS } from "../shared/api.js";
 import { isSection, SECTIONS } from "../shared/sections.js";
@@ -65,7 +66,7 @@ function buildHandlers(): InvokeApi {
     listAssets: () => service.listAssets(),
     assetThumb: (id) => service.assetThumb(String(id)),
     setApproval: (id, s) => service.setApproval(String(id), s),
-    generate: (p, a, s, c, id) => service.generate(String(p), String(a), Number(s), Number(c), id ? String(id) : undefined),
+    generate: (p, a, s, c, id, preset) => service.generate(String(p), String(a), Number(s), Number(c), id ? String(id) : undefined, preset ? String(preset) : undefined),
     generateModel: (p, t) => service.generateModel(String(p), Number(t)),
     modelMesh: (id) => service.modelMesh(String(id)),
     cleanupModel: (id, t) => service.cleanupModel(String(id), t === null ? null : Number(t)),
@@ -83,7 +84,7 @@ function buildHandlers(): InvokeApi {
     createTask: (t, d) => service.createTask(String(t), String(d)),
     taskContext: (id) => service.taskContext(String(id)),
     forceReleaseTask: (id) => service.forceReleaseTask(String(id)),
-    uiExample: () => service.uiExample(),
+    uiDesign: (screen, theme) => service.uiDesign(String(screen), String(theme)),
     uiValidate: (j) => service.uiValidate(String(j)),
     uiGenerate: (j) => service.uiGenerate(String(j)),
     uiSave: (n, j, o) => service.uiSave(String(n), String(j), Boolean(o)),
@@ -101,8 +102,21 @@ function buildHandlers(): InvokeApi {
     saveProviderSettings: (c) => service.saveProviderSettings(c),
     setApiKey: (a, k) => service.setApiKey(String(a), String(k)),
     textModels: () => service.textModels(),
+    generateAudio: (p, k, s) => service.generateAudio(String(p), k === "music" ? "music" : "sfx", typeof s === "number" ? s : null),
+    enhancePrompt: (p) => service.enhancePrompt(z.string().min(1).max(1000).parse(p)),
+    uploadToRoblox: async (id) => {
+      await service.robloxAccount(); // say what is missing before asking to upload
+      const rec = await service.assetInfo(String(id));
+      const r = await dialog.showMessageBox(mainWindow!, {
+        type: "warning", buttons: ["Cancel", "Upload"], defaultId: 0, cancelId: 0,
+        message: "Upload this asset to your Roblox account?",
+        detail: `${rec.prompt.slice(0, 120)}\n${rec.format.toUpperCase()}, ${(rec.bytes / 1024).toFixed(0)} KB\n\nIt goes to Roblox moderation and counts against your upload quota. OpenForge cannot delete it for you.`,
+      });
+      return r.response === 1 ? service.uploadToRoblox(String(id)) : null;
+    },
+    processAsset: (id, op) => service.processAsset(String(id), z.enum(ASSET_OPERATIONS).parse(op)),
     listModels: (id) => service.listModels(String(id)),
-    draftSpec: (kind, description, id) => service.draftSpec(z.enum(["ui", "scene", "animation"]).parse(kind), z.string().min(3).max(4000).parse(description), String(id)),
+    draftSpec: (kind, description, id) => service.draftSpec(z.enum(["ui", "ui-freeform", "scene", "animation"]).parse(kind), z.string().min(3).max(4000).parse(description), String(id)),
     deleteApiKey: (a) => service.deleteApiKey(String(a)),
     testProvider: (id) => service.testProvider(String(id)),
     appInfo: info,

@@ -18,6 +18,7 @@ const home = path.join(outDir, "openforge-home");
 const PORT = 9333;
 fs.mkdirSync(outDir, { recursive: true });
 fs.rmSync(home, { recursive: true, force: true });
+fs.rmSync(path.join(outDir, "electron-profile"), { recursive: true, force: true });
 // Work on a fresh copy so repeated runs never see assets left behind by earlier ones.
 const projectDir = path.join(outDir, "project");
 fs.rmSync(projectDir, { recursive: true, force: true });
@@ -30,7 +31,8 @@ const step = (name, ok, detail) => { report.steps.push({ name, ok, detail }); co
 function launch() {
   const env = { ...process.env, OPENFORGE_HOME: home, OPENFORGE_PROVIDERS: path.join(home, "providers.json"), OPENFORGE_KEY_ANTHROPIC: "sk-ant-smoke-test-not-a-real-key" };
   delete env.ELECTRON_RUN_AS_NODE;
-  const child = spawn(exe, [`--remote-debugging-port=${PORT}`, ...EXTRA_ARGS], { env, stdio: "ignore" });
+  // Its own profile folder, so a copy of OpenForge the user has open does not hold the single-instance lock.
+  const child = spawn(exe, [`--remote-debugging-port=${PORT}`, `--user-data-dir=${path.join(outDir, "electron-profile")}`, ...EXTRA_ARGS], { env, stdio: "ignore" });
   return child;
 }
 
@@ -123,6 +125,11 @@ try {
   } finally { plugin.kill(); }
   }
 
+  await nav(c, "UI Builder"); await sleep(1200);
+  const designed = await c.evalJs(`document.querySelector('[aria-label="UI preview"]')?.textContent ?? ""`);
+  step("UI Builder opens on a designed screen", designed.includes("Item Shop") && designed.includes("Royal Crown"), `${designed.length} characters in the preview`);
+  await c.shot("05-ui-builder");
+
   for (const section of ["Scene Builder", "Animation Builder"]) {
     await nav(c, section); await sleep(600);
     await c.evalJs(`[...document.querySelectorAll("button")].find(b => b.textContent === "Generate Luau").click()`);
@@ -176,23 +183,40 @@ try {
   await c2.shot("06-settings");
   await nav(c2, "UI Builder"); await sleep(800);
   step("builders offer Describe it", await c2.evalJs(`!!document.querySelector('textarea[aria-label="Description"]')`));
-  // Animation: the one spec kind a few-billion-parameter model manages reliably enough to prove the path.
-  const draftStep = "draft an animation from a description (local model)";
+  await nav(c2, "Animation Builder"); await sleep(800);
+  await c2.evalJs(`(() => { const el = document.querySelector('[aria-label="Motion library"]'); const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set; set.call(el, "run"); el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  await sleep(500);
+  await c2.evalJs(`[...document.querySelectorAll("button")].find(b => b.textContent === "Generate Luau").click()`);
+  await sleep(1200);
+  const motion = await c2.evalJs(`document.querySelector("main pre")?.textContent ?? ""`);
+  step("motion library loads and generates a smoothed animation", motion.includes('"run"') && (motion.match(/time = /g)?.length ?? 0) > 15, `${motion.match(/time = /g)?.length ?? 0} frames`);
+  await c2.shot("09-animation");
+  const draftStep = "draft a designed screen from a description (local model)";
   if (!ollama[0]) skip(draftStep, "no Ollama model on this machine");
   else {
     try {
-      const d = await c2.evalJs(`window.openforge.draftSpec("animation", "A wave with the right arm, looping", "ollama")`);
-      const built = await c2.evalJs(`window.openforge.buildGenerate("animation", ${JSON.stringify(d.json)})`);
-      step(draftStep, built.ok === true, `${d.model}, ${d.attempts} attempt(s)`);
+      const d = await c2.evalJs(`window.openforge.draftSpec("ui", "A potion shop for a wizard game", "ollama")`);
+      const v = await c2.evalJs(`window.openforge.uiValidate(${JSON.stringify(d.json)})`);
+      step(draftStep, v.ok === true, `${d.model}, ${v.nodeCount} nodes, ${d.attempts} attempt(s)`);
     } catch (e) { step(draftStep, false, e.message.slice(0, 300)); }
   }
   if (!haveComfy) skip("real image through local ComfyUI", "no ComfyUI in ~/ComfyUI");
   else {
-    const job = await c2.evalJs(`window.openforge.generate("game icon of a golden treasure chest, dark background", "1:1", 512, 1, "comfyui")`);
+    const job = await c2.evalJs(`window.openforge.generate("a golden treasure chest", "1:1", 768, 1, "comfyui", "icon")`);
     let done;
-    for (let i = 0; i < 600; i++) { done = (await c2.evalJs("window.openforge.jobs()")).find((j) => j.id === job.id); if (done && ["succeeded", "failed", "cancelled"].includes(done.status)) break; await sleep(500); }
+    for (let i = 0; i < 1500; i++) { done = (await c2.evalJs("window.openforge.jobs()")).find((j) => j.id === job.id); if (done && ["succeeded", "failed", "cancelled"].includes(done.status)) break; await sleep(500); }
     const asset = (await c2.evalJs("window.openforge.listAssets()")).find((a) => a.provider === "comfyui");
     step("real image through local ComfyUI (app starts it)", done?.status === "succeeded" && asset?.synthetic === false, done?.error ?? `${asset?.width}x${asset?.height}`);
+    if (asset) {
+      try {
+        const [cut] = await c2.evalJs(`window.openforge.processAsset(${JSON.stringify(asset.id)}, "cutout")`);
+        step("transparent cut-out of the real render", cut?.derivedFrom === asset.id, `${cut.width}x${cut.height}`);
+        const maps = await c2.evalJs(`window.openforge.processAsset(${JSON.stringify(asset.id)}, "texture")`);
+        step("texture maps from the real render", maps.length === 3, maps.map((m) => m.tags.at(-1)).join(" "));
+      } catch (e) { step("image tools on the real render", false, e.message.slice(0, 200)); }
+    }
+    await nav(c2, "Asset Library"); await sleep(1500);
+    await c2.shot("08-library");
     await nav(c2, "AI Studio"); await sleep(1500);
     await c2.shot("07-comfyui");
   }

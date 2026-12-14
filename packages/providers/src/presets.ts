@@ -1,5 +1,5 @@
 /** Built-in API presets. "custom" covers any other OpenAI-compatible service (Groq, Mistral, Together, LM Studio, ...). */
-export const PRESET_IDS = ["openai", "anthropic", "gemini", "openrouter", "nvidia", "ollama", "custom"] as const;
+export const PRESET_IDS = ["openai", "anthropic", "gemini", "openrouter", "nvidia", "ollama", "custom", "meshy", "elevenlabs"] as const;
 export type PresetId = (typeof PRESET_IDS)[number];
 export type ImageFlavor = "openai" | "openrouter" | "gemini" | "nvidia";
 
@@ -11,6 +11,8 @@ export interface Preset {
   /** Image endpoint root when it differs from the chat one. */
   imageBaseUrl?: string;
   needsKey: boolean;
+  /** 3D or audio services; they have no text or image models. */
+  media?: "model3d" | "audio";
   defaultTextModel?: string;
   imageModelHint?: string;
 }
@@ -23,11 +25,13 @@ export const PRESETS: Record<PresetId, Preset> = {
   nvidia: { label: "NVIDIA", baseUrl: "https://integrate.api.nvidia.com/v1", image: "nvidia", imageBaseUrl: "https://ai.api.nvidia.com/v1/genai", needsKey: true, imageModelHint: "e.g. black-forest-labs/flux.2-klein-4b" },
   ollama: { label: "Ollama (local)", baseUrl: "http://127.0.0.1:11434/v1", image: null, needsKey: false },
   custom: { label: "Custom (OpenAI-compatible)", baseUrl: "", image: "openai", needsKey: false },
+  meshy: { label: "Meshy (3D models)", baseUrl: "https://api.meshy.ai", image: null, needsKey: true, media: "model3d" },
+  elevenlabs: { label: "ElevenLabs (sound and music)", baseUrl: "https://api.elevenlabs.io", image: null, needsKey: true, media: "audio" },
 };
 
 /** Services whose model/key listing rejects a bad key, so a successful test proves the key. */
 export function provesKey(baseUrl: string): boolean {
-  return /^https:\/\/(api\.openai\.com|api\.anthropic\.com|generativelanguage\.googleapis\.com|openrouter\.ai)\//.test(`${baseUrl}/`);
+  return /^https:\/\/(api\.meshy\.ai|api\.openai\.com|api\.anthropic\.com|generativelanguage\.googleapis\.com|openrouter\.ai)\//.test(`${baseUrl}/`);
 }
 
 export function testMessage(label: string, baseUrl: string, hasKey: boolean): string {

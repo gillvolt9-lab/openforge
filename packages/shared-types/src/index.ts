@@ -26,6 +26,8 @@ export const ApprovalState = z.enum(["pending", "approved", "rejected"]);
 export type ApprovalState = z.infer<typeof ApprovalState>;
 
 export const AssetRecord = z.object({
+  /** Set after an upload to Roblox. */
+  robloxAssetId: z.string().regex(/^\d{1,20}$/).optional(),
   id: z.string(),
   projectId: z.string(),
   category: AssetCategory,
@@ -64,6 +66,19 @@ export type AssetRecord = z.infer<typeof AssetRecord>;
 
 export const ASPECT_RATIOS = ["1:1", "16:9", "9:16", "4:3", "3:4"] as const;
 
+/** Wording that reliably lifts game art; appended to the prompt for the chosen kind of asset. */
+export const IMAGE_PRESETS = {
+  none: { label: "As written", prompt: "", negative: "" },
+  quality: { label: "Best quality", prompt: "best quality, highly detailed, sharp focus, rich color, clean composition", negative: "" },
+  icon: { label: "Game icon", prompt: "game item icon, single object, whole object visible, centered with margin around it, bold readable silhouette, clean outlines, vibrant colors, soft studio lighting, glossy stylized 3d render, plain solid background, sharp focus, highly detailed", negative: "cropped, cut off, out of frame, multiple objects, busy background, photo, frame, border" },
+  character: { label: "Character", prompt: "stylized game character concept art, full body, centered, clean shapes, rich color, rim lighting, plain background, sharp focus, highly detailed", negative: "extra limbs, extra fingers, deformed hands, bad anatomy, cropped head" },
+  environment: { label: "Environment", prompt: "stylized game environment concept art, wide shot, strong composition, layered depth, volumetric light, vibrant color grading, highly detailed", negative: "people, user interface, frame" },
+  texture: { label: "Texture", prompt: "game material texture, flat top-down view, fills the whole frame, even lighting, stylized hand painted, crisp detail", negative: "single object, perspective, cast shadow, vignette, border" },
+  thumbnail: { label: "Thumbnail", prompt: "game thumbnail key art, dynamic composition, dramatic lighting, saturated colors, cinematic, sharp focus, highly detailed", negative: "logo, frame" },
+} as const;
+export type ImagePreset = keyof typeof IMAGE_PRESETS;
+export const IMAGE_PRESET_NEGATIVE = "text, letters, watermark, signature, blurry, lowres, jpeg artifacts, worst quality";
+
 export const ImageGenerationRequest = z.object({
   prompt: z.string().min(1).max(4000),
   negativePrompt: z.string().max(4000).optional(),
@@ -75,6 +90,8 @@ export const ImageGenerationRequest = z.object({
   provider: z.string().optional(),
   model: z.string().optional(),
   seed: z.number().int().optional(),
+  /** Kind of asset; adds quality wording to the prompt. */
+  preset: z.enum(Object.keys(IMAGE_PRESETS) as [ImagePreset, ...ImagePreset[]]).default("none"),
   /** Augment the prompt with this project's visual profile (default true; no-op if the profile is empty). */
   useVisualProfile: z.boolean().default(true),
 });
@@ -91,6 +108,16 @@ export const Model3DRequest = z.object({
   useVisualProfile: z.boolean().default(true),
 });
 export type Model3DRequest = z.infer<typeof Model3DRequest>;
+
+export const AudioRequest = z.object({
+  prompt: z.string().min(1).max(2000),
+  kind: z.enum(["sfx", "music"]).default("sfx"),
+  /** Length; omit to let the service choose. Sound effects cap at 30 s, Roblox audio at 7 minutes. */
+  seconds: z.number().min(0.5).max(420).optional(),
+  provider: z.string().optional(),
+  model: z.string().optional(),
+});
+export type AudioRequest = z.infer<typeof AudioRequest>;
 
 export const JobStatus = z.enum(["queued", "running", "succeeded", "failed", "cancelled"]);
 export type JobStatus = z.infer<typeof JobStatus>;

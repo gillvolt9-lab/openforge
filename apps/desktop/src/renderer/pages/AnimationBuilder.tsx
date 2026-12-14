@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { bake, designAnimation, MOTION_NAMES } from "@openforge/ui-builder";
 import { Button, Page, Panel } from "../ui";
 import { BuildOutput } from "./BuildOutput";
 import { Describe } from "../describe";
 
 type V = [number, number, number];
-type Frame = { time: number; poses: Record<string, { rotation: V }> };
+type Frame = { time: number; poses: Record<string, { rotation?: V; position?: V }> };
 
 // [parent, joint offset from parent, bone end offset] — approximate proportions for preview only.
 const RIG: Record<"R15" | "R6", Record<string, [string, V, V]>> = {
@@ -35,14 +36,15 @@ function euler([x, y, z]: V): M { // matches CFrame.Angles (X, then Y, then Z)
 }
 
 /** Linear interpolation between keyframes, for the preview only. */
-function sample(frames: Frame[], t: number, part: string): V {
+function sample(frames: Frame[], t: number, part: string, kind: "rotation" | "position" = "rotation"): V {
   const keyed = frames.filter((f) => f.poses[part]);
   if (!keyed.length) return [0, 0, 0];
   const next = keyed.findIndex((f) => f.time >= t);
-  if (next === 0) return keyed[0]!.poses[part]!.rotation;
-  if (next < 0) return keyed.at(-1)!.poses[part]!.rotation;
+  const of = (f: Frame): V => f.poses[part]![kind] ?? [0, 0, 0];
+  if (next === 0) return of(keyed[0]!);
+  if (next < 0) return of(keyed.at(-1)!);
   const a = keyed[next - 1]!, b = keyed[next]!, k = (t - a.time) / (b.time - a.time);
-  return a.poses[part]!.rotation.map((v, i) => v + (b.poses[part]!.rotation[i]! - v) * k) as V;
+  return of(a).map((v, i) => v + (of(b)[i]! - v) * k) as V;
 }
 
 function Figure({ rig, frames, t, selected }: { rig: "R15" | "R6"; frames: Frame[]; t: number; selected: string }) {
@@ -55,7 +57,7 @@ function Figure({ rig, frames, t, selected }: { rig: "R15" | "R6"; frames: Frame
       const known = world.get(name); if (known) return known;
       const [parent, offset] = RIG[rig][name]!;
       const p = parent ? solve(parent) : { m: [1, 0, 0, 0, 1, 0, 0, 0, 1], origin: [0, 0, 0] as V };
-      const node = { m: mul(p.m, euler(sample(frames, t, name))), origin: add(p.origin, apply(p.m, offset)) };
+      const node = { m: mul(p.m, euler(sample(frames, t, name))), origin: add(add(p.origin, apply(p.m, offset)), apply(p.m, sample(frames, t, name, "position"))) };
       world.set(name, node); return node;
     };
     const screen = (v: V) => [180 + (v[0] + v[2] * 0.35) * 55, 200 - v[1] * 55 + v[2] * 8] as const;
@@ -82,6 +84,10 @@ export function AnimationBuilder() {
   const [part, setPart] = useState("RightUpperArm");
   const [playing, setPlaying] = useState(false);
   const [t, setT] = useState(0.5);
+  const [smooth, setSmooth] = useState(true);
+  const load = (s: any) => { setName(s.name); setRig(s.rig); setLoop(s.loop ?? true); setSmooth(s.smooth ?? true); setFrames(s.keyframes); setIndex(0); setT(0); setPlaying(false); setPart(Object.keys(s.keyframes[0]?.poses ?? {})[0] ?? Object.keys(RIG[s.rig as "R15" | "R6"])[0]!); };
+  // what Studio will receive, so the preview moves the same way
+  const shownFrames = useMemo(() => (smooth ? (bake({ keyframes: frames, loop }) as Frame[]) : frames), [frames, loop, smooth]);
   const duration = frames.at(-1)!.time;
   useEffect(() => {
     if (!playing || duration <= 0) return;
@@ -96,10 +102,10 @@ export function AnimationBuilder() {
   const select = (i: number) => { setIndex(i); setT(frames[i]!.time); setPlaying(false); };
   const setRotation = (axis: number, value: number) => {
     const next = [...rotation] as V; next[axis] = value;
-    setFrames(frames.map((f, i) => (i === index ? { ...f, poses: { ...f.poses, [part]: { rotation: next } } } : f)));
+    setFrames(frames.map((f, i) => (i === index ? { ...f, poses: { ...f.poses, [part]: { ...f.poses[part], rotation: next } } } : f)));
     setT(frame.time); setPlaying(false);
   };
-  const spec = { schemaVersion: 1, name, rig, loop, priority: "Action", keyframes: frames };
+  const spec = { schemaVersion: 1, name, rig, loop, priority: "Action", smooth, keyframes: frames };
 
   return (
     <Page title="Animation Builder" subtitle="Keyframes → a Roblox KeyframeSequence"
@@ -107,8 +113,10 @@ export function AnimationBuilder() {
         <input aria-label="Animation name" value={name} onChange={(e) => setName(e.target.value)} className={`${field} w-40`} />
         <select aria-label="Rig" value={rig} className={field} onChange={(e) => { const r = e.target.value as "R15" | "R6"; setRig(r); setPart(Object.keys(RIG[r])[0]!); setFrames([{ time: 0, poses: {} }]); setIndex(0); setT(0); }}><option>R15</option><option>R6</option></select>
         <label className="flex items-center gap-1 text-ink-300"><input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} />loop</label>
+        <label className="flex items-center gap-1 text-ink-300" title="Smooth curves and follow-through between your key poses"><input type="checkbox" checked={smooth} onChange={(e) => setSmooth(e.target.checked)} />smooth</label>
+        <select aria-label="Motion library" value="" className={field} onChange={(e) => e.target.value && load(designAnimation({ motion: e.target.value }))}><option value="">Motion library…</option>{MOTION_NAMES.map((m) => <option key={m}>{m}</option>)}</select>
       </>}>
-      <div className="mb-3"><Describe kind="animation" placeholder="A cheerful wave with the right arm, looping" onSpec={(s) => { setName(s.name); setRig(s.rig); setLoop(s.loop ?? true); setFrames(s.keyframes); setIndex(0); setT(0); setPlaying(false); setPart(Object.keys(s.keyframes[0]?.poses ?? {})[0] ?? Object.keys(RIG[s.rig as "R15" | "R6"])[0]!); }} /></div>
+      <div className="mb-3"><Describe kind="animation" placeholder="A cheerful wave with the right arm, looping" onSpec={load} /></div>
       <div className="grid grid-cols-[220px_1fr_280px] gap-4">
         <Panel title="Keyframes">
           {frames.map((f, i) => (
@@ -119,7 +127,7 @@ export function AnimationBuilder() {
           </div>
         </Panel>
         <Panel title={`Preview · ${t.toFixed(2)} s (approximate)`}>
-          <Figure rig={rig} frames={frames} t={t} selected={part} />
+          <Figure rig={rig} frames={shownFrames} t={t} selected={part} />
           <div className="mt-2 flex items-center gap-2">
             <Button onClick={() => setPlaying(!playing)}>{playing ? "Stop" : "Play"}</Button>
             <input aria-label="Scrub" type="range" min={0} max={duration || 1} step={0.01} value={t} onChange={(e) => { setPlaying(false); setT(Number(e.target.value)); }} className="flex-1" />

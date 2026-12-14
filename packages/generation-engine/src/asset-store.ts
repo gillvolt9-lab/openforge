@@ -120,6 +120,12 @@ export class AssetStore {
     }
   }
 
+  setRobloxAssetId(id: string, robloxAssetId: string): AssetRecord {
+    const rec = this.get(id);
+    if (!rec) throw new Error(`Unknown asset: ${id}`);
+    return this.save(AssetRecord.parse({ ...rec, robloxAssetId }));
+  }
+
   setApproval(id: string, approval: ApprovalState): AssetRecord {
     const rec = this.get(id);
     if (!rec) throw new Error(`Unknown asset: ${id}`);

@@ -75,7 +75,7 @@ export function runtimeScript(spec: UiSpec): string | null {
       l.push(`\tlocal info = TweenInfo.new(${n(b.interactions?.tweenSeconds ?? 0.12)}, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)`);
       l.push(`\tlocal hovering = false`);
       l.push(`\tlocal function tweenTo(goal) TweenService:Create(button, info, goal):Play() end`);
-      l.push(`\tlocal function restState() return hovering and next(hoverProps) ~= nil and hoverProps or base end`);
+      l.push(`\tlocal function restState()\n\t\tlocal goal = table.clone(base)\n\t\tif hovering then for key, value in hoverProps do goal[key] = value end end\n\t\treturn goal\n\tend`);
       l.push(`\tbutton.MouseEnter:Connect(function() hovering = true; if next(hoverProps) then tweenTo(hoverProps) end end)`);
       l.push(`\tbutton.MouseLeave:Connect(function() hovering = false; tweenTo(base) end)`);
       l.push(`\tbutton.MouseButton1Down:Connect(function() if next(pressProps) then tweenTo(pressProps) end end)`);

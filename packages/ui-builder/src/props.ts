@@ -13,7 +13,7 @@ const HALIGN = E("HorizontalAlignment", ["Left", "Center", "Right"]);
 const VALIGN = E("VerticalAlignment", ["Top", "Center", "Bottom"]);
 const FILL = E("FillDirection", ["Horizontal", "Vertical"]);
 const SORT = E("SortOrder", ["LayoutOrder", "Name"]);
-const FONTS = ["Gotham", "GothamMedium", "GothamBold", "GothamBlack", "SourceSans", "SourceSansBold", "SourceSansSemibold", "Arial", "ArialBold", "Roboto", "RobotoMono", "Code", "Fantasy", "Arcade", "Cartoon", "Oswald", "Michroma", "Ubuntu", "Highway"] as const;
+const FONTS = ["Gotham", "GothamMedium", "GothamBold", "GothamBlack", "SourceSans", "SourceSansBold", "SourceSansSemibold", "Arial", "ArialBold", "Roboto", "RobotoMono", "Code", "Fantasy", "Arcade", "Cartoon", "Oswald", "Michroma", "Ubuntu", "Highway", "FredokaOne", "Nunito", "LuckiestGuy", "Bangers"] as const;
 
 const GUI_OBJECT: Record<string, PropType> = {
   Position: "UDim2", Size: "UDim2", AnchorPoint: "Vector2", BackgroundColor3: "Color3", BackgroundTransparency: "number",

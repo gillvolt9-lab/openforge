@@ -8,11 +8,12 @@ export function Describe({ kind, placeholder, onSpec }: { kind: "ui" | "scene" |
   const [text, setText] = useState("");
   const [id, setId] = useState("");
   const [busy, setBusy] = useState(false);
+  const [freeform, setFreeform] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; message: string }>();
   useEffect(() => { const first = models.data?.[0]; if (first) setId((v) => v || first.id); }, [models.data]);
   const run = () => {
     setBusy(true); setNote(undefined);
-    api.draftSpec(kind, text, id)
+    api.draftSpec(kind === "ui" && freeform ? "ui-freeform" : kind, text, id)
       .then((r) => { onSpec(JSON.parse(r.json)); setNote({ ok: true, message: `Drafted by ${r.model}. Review it before you save.` }); })
       .catch((e: Error) => setNote({ ok: false, message: e.message }))
       .finally(() => setBusy(false));
@@ -27,6 +28,10 @@ export function Describe({ kind, placeholder, onSpec }: { kind: "ui" | "scene" |
             <select aria-label="Text model" value={id} onChange={(e) => setId(e.target.value)} className="rounded border border-ink-600 bg-ink-700 px-2 py-1.5">
               {models.data?.map((m) => <option key={m.id} value={m.id}>{m.label} · {m.model}</option>)}
             </select>
+            {kind === "ui" && (
+              <label className="flex items-center gap-1 self-center text-ink-300" title="Let the model lay out every element itself. Needs a strong model; designed screens look better with most.">
+                <input type="checkbox" checked={freeform} onChange={(e) => setFreeform(e.target.checked)} />free layout
+              </label>)}
             <Button kind="primary" disabled={busy || text.trim().length < 3 || !id} onClick={run}>{busy ? "Drafting…" : "Draft"}</Button>
           </div>}
       {note && <p role="status" className={`mt-2 whitespace-pre-wrap ${note.ok ? "text-gold-400" : "text-bad"}`}>{note.message}</p>}

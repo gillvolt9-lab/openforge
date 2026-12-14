@@ -1,17 +1,17 @@
 import crypto from "node:crypto";
-import { ImageGenerationRequest, Model3DRequest, type AssetRecord, type JobStatus, type ProviderCapabilities } from "@openforge/shared-types";
+import { AudioRequest, ImageGenerationRequest, Model3DRequest, type AssetRecord, type JobStatus, type ProviderCapabilities, IMAGE_PRESETS, IMAGE_PRESET_NEGATIVE } from "@openforge/shared-types";
 import type { UsageLedger, VisualProfile } from "@openforge/core";
 import { AssetStore } from "./asset-store.js";
-import { ProviderError, type GeneratedFile, type ImageProvider, type Model3DProvider, type ProviderContext, type UsageReport } from "./provider.js";
+import { ProviderError, type GeneratedFile, type AudioProvider, type ImageProvider, type Model3DProvider, type ProviderContext, type UsageReport } from "./provider.js";
 
 export interface Job {
   id: string;
-  kind: "image" | "model3d";
+  kind: Kind;
   status: JobStatus;
   progress: number;
   provider: string;
   attempts: number;
-  request: ImageGenerationRequest | Model3DRequest;
+  request: ImageGenerationRequest | Model3DRequest | AudioRequest;
   /** Prompt actually sent to the provider (original + project style brief). */
   promptSent: string;
   profileVersion?: number;
@@ -40,7 +40,9 @@ export class SpendLimitError extends Error {
 }
 
 type Exec = (ctx: ProviderContext) => Promise<{ files: GeneratedFile[]; usage?: UsageReport }>;
-type AnyProvider = ImageProvider | Model3DProvider;
+type AnyProvider = ImageProvider | Model3DProvider | AudioProvider;
+type Kind = "image" | "model3d" | "audio";
+const NOUN: Record<Kind, string> = { image: "image", model3d: "3D model", audio: "audio" };
 
 /** Routes generation requests to registered providers and tracks async jobs. */
 export class GenerationEngine {
@@ -48,7 +50,7 @@ export class GenerationEngine {
   private readonly jobs = new Map<string, Job>();
   private readonly aborts = new Map<string, AbortController>();
   private readonly waiters = new Map<string, Promise<void>>();
-  private readonly defaults = new Map<"image" | "model3d", string>();
+  private readonly defaults = new Map<Kind, string>();
   private running = 0;
   private readonly queue: Array<() => void> = [];
 
@@ -57,9 +59,8 @@ export class GenerationEngine {
   register(provider: AnyProvider, opts: { default?: boolean } = {}): void {
     const caps = provider.capabilities();
     this.providers.set(caps.id, provider);
-    for (const kind of ["image", "model3d"] as const) {
-      const supports = kind === "image" ? caps.assetCategories.includes("image") : caps.assetCategories.includes("model3d");
-      if (supports && (opts.default || !this.defaults.has(kind))) this.defaults.set(kind, caps.id);
+    for (const kind of ["image", "model3d", "audio"] as const) {
+      if (caps.assetCategories.includes(kind) && (opts.default || !this.defaults.has(kind))) this.defaults.set(kind, caps.id);
     }
   }
 
@@ -71,12 +72,12 @@ export class GenerationEngine {
     return [...this.providers.values()].map((p) => p.capabilities());
   }
 
-  private pick(kind: "image" | "model3d", requested: string | undefined, model: string | undefined): { id: string; provider: AnyProvider } {
+  private pick(kind: Kind, requested: string | undefined, model: string | undefined): { id: string; provider: AnyProvider } {
     const id = requested ?? this.defaults.get(kind);
     const provider = id ? this.providers.get(id) : undefined;
     if (!id || !provider) throw new Error(`Unknown provider: ${id ?? "(none registered)"}`);
     const caps = provider.capabilities();
-    if (!caps.assetCategories.includes(kind)) throw new Error(`Provider ${id} does not support ${kind === "image" ? "image" : "3D model"} generation.`);
+    if (!caps.assetCategories.includes(kind)) throw new Error(`Provider ${id} does not support ${NOUN[kind]} generation.`);
     if (model && !caps.models.includes(model)) throw new Error(`Provider ${id} has no model "${model}".`);
     return { id, provider };
   }
@@ -103,8 +104,11 @@ export class GenerationEngine {
     const request = ImageGenerationRequest.parse(input);
     const { id, provider } = this.pick("image", request.provider, request.model);
     this.checkSpend(provider as ImageProvider, request);
-    const style = this.styled(request.prompt, request.useVisualProfile);
-    const sent = style.profileVersion ? { ...request, prompt: style.sent, negativePrompt: [request.negativePrompt, style.negative].filter(Boolean).join(", ") || undefined } : request;
+    const preset = IMAGE_PRESETS[request.preset];
+    const styled = this.styled([request.prompt, preset.prompt].filter(Boolean).join(", "), request.useVisualProfile);
+    const negative = [request.negativePrompt, preset.negative, preset.prompt && IMAGE_PRESET_NEGATIVE, styled.negative].filter(Boolean).join(", ") || undefined;
+    const sent = { ...request, prompt: styled.sent, negativePrompt: negative };
+    const style = styled;
     return this.launch("image", id, request, style, (ctx) => (provider as ImageProvider).generateImage(sent, ctx));
   }
 
@@ -114,6 +118,14 @@ export class GenerationEngine {
     const style = this.styled(request.prompt, request.useVisualProfile);
     const sent = style.profileVersion ? { ...request, prompt: style.sent } : request;
     return this.launch("model3d", id, request, style, (ctx) => (provider as Model3DProvider).generateModel(sent, ctx));
+  }
+
+  submitAudio(input: unknown): Job {
+    const request = AudioRequest.parse(input);
+    const { id, provider } = this.pick("audio", request.provider, request.model);
+    // no audio pricing data, so a configured spend limit blocks audio rather than guessing a cost
+    if (this.opts.spendLimitUsdPerDay !== undefined) throw new SpendLimitError("A daily spend limit is set and audio has no cost data. Remove the limit to generate audio.");
+    return this.launch("audio", id, request, { sent: request.prompt }, (ctx) => (provider as AudioProvider).generateAudio(request, ctx));
   }
 
   private launch(kind: Job["kind"], providerId: string, request: Job["request"], style: { sent: string; profileVersion?: number }, exec: Exec): Job {

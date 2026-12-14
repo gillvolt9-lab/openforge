@@ -30,7 +30,7 @@ function ConnectionRow({ c, preset, data, onChange, onRemove, withSaved, result,
         <h3 className="font-medium">{preset.label} <span className="text-[11px] text-ink-400">{c.id}</span></h3>
         <span className="flex items-center gap-2">
           {(preset.needsKey || c.preset === "custom") && <Pill tone={stored ? "ok" : "idle"}>{stored ? "key stored" : "no key"}</Pill>}
-          <Button onClick={loadModels}>List models</Button>
+          {!preset.media && <Button onClick={loadModels}>List models</Button>}
           <Button onClick={() => withSaved(() => api.testProvider(c.id).then(setResult))}>Test</Button>
           <Button kind="danger" onClick={onRemove}>Remove</Button>
         </span>
@@ -38,7 +38,7 @@ function ConnectionRow({ c, preset, data, onChange, onRemove, withSaved, result,
       <datalist id={list}>{models.map((m) => <option key={m} value={m} />)}</datalist>
       <div className="grid grid-cols-2 gap-2">
         <Field label={c.preset === "custom" ? "Base URL (e.g. https://api.groq.com/openai/v1)" : "Base URL (optional override)"} value={c.baseUrl ?? ""} placeholder={preset.baseUrl} onChange={(baseUrl) => onChange({ baseUrl })} />
-        <Field label="Text model" value={c.textModel ?? ""} placeholder={preset.defaultTextModel ?? "model id"} list={list} onChange={(textModel) => onChange({ textModel })} />
+        {!preset.media && <Field label="Text model" value={c.textModel ?? ""} placeholder={preset.defaultTextModel ?? "model id"} list={list} onChange={(textModel) => onChange({ textModel })} />}
         {preset.image && <>
           <Field label="Image model (optional)" value={c.imageModel ?? ""} placeholder={preset.imageModelHint ?? "model id"} list={list} onChange={(imageModel) => onChange({ imageModel })} />
           <Field label="Price per image, USD (yours; for spend limits)" value={c.pricePerImageUsd?.toString() ?? ""} onChange={(v) => onChange({ pricePerImageUsd: v === "" || Number.isNaN(Number(v)) ? undefined : Number(v) })} />
@@ -59,6 +59,30 @@ function ConnectionRow({ c, preset, data, onChange, onRemove, withSaved, result,
 /** Drop empty strings so the saved file only holds what was filled in. */
 const clean = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== "" && v !== undefined).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v])) as T;
 
+function RobloxUpload({ value, stored, canStore, onChange, withSaved, result, setResult }: {
+  value: ProviderConfigView["roblox"]; stored: boolean; canStore: boolean; onChange: (v: ProviderConfigView["roblox"]) => void;
+  withSaved: (fn: () => Promise<unknown>) => void; result?: Result; setResult: (r: Result) => void;
+}) {
+  const [key, setKey] = useState("");
+  return (
+    <Panel title="Upload to Roblox" right={<Pill tone={stored ? "ok" : "idle"}>{stored ? "key stored" : "no key"}</Pill>}>
+      <p className="mb-2 text-ink-400">Adds an <b>Upload to Roblox</b> button to the Asset Library. Create an Open Cloud API key with asset read and write access in the Creator Dashboard. Every upload asks you first.</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Your Roblox user id" value={value?.userId ?? ""} onChange={(userId) => onChange({ ...value, userId: userId.replace(/\D/g, "") })} />
+        <Field label="Or a group id (used instead)" value={value?.groupId ?? ""} onChange={(groupId) => onChange({ ...value, groupId: groupId.replace(/\D/g, "") })} />
+      </div>
+      {canStore ? (
+        <div className="mt-2 flex gap-2">
+          <input aria-label="Roblox Open Cloud API key" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={stored ? "Paste a new key to replace the stored one" : "Paste Open Cloud API key"} className={input} />
+          <Button disabled={!key.trim() || !(value?.userId || value?.groupId)} onClick={() => withSaved(() => api.setApiKey("roblox", key).then(() => { setKey(""); setResult({ ok: true, message: "Key stored in the Keychain." }); }))}>Store key</Button>
+          {stored && <Button kind="danger" onClick={() => withSaved(() => api.deleteApiKey("roblox"))}>Delete key</Button>}
+        </div>
+      ) : <p className="mt-2 text-ink-400">Set <code className="font-mono">OPENFORGE_KEY_ROBLOX</code> in the environment.</p>}
+      {result && <p role="status" className={`mt-2 ${result.ok ? "text-ok" : "text-bad"}`}>{result.message}</p>}
+    </Panel>
+  );
+}
+
 export function Providers() {
   const s = useAsync(() => api.providerSettings(), []);
   const [cfg, setCfg] = useState<ProviderConfigView>();
@@ -77,6 +101,7 @@ export function Providers() {
     connections: cfg.connections.map(clean),
     comfyui: cfg.comfyui ? clean(cfg.comfyui) : undefined,
     defaultImage: cfg.defaultImage, defaultText: cfg.defaultText,
+    roblox: cfg.roblox && (cfg.roblox.userId || cfg.roblox.groupId) ? clean(cfg.roblox) : undefined,
     spendLimitUsdPerDay: limit ? Number(limit) : undefined,
   });
   const save = () => api.saveProviderSettings(config()).then(() => { setMsg("Saved."); return s.reload(); }).catch((e: Error) => setMsg(e.message));
@@ -92,6 +117,7 @@ export function Providers() {
   const setComfy = (patch: Partial<NonNullable<ProviderConfigView["comfyui"]>>) => setCfg({ ...cfg, comfyui: { baseUrl: "http://127.0.0.1:8188", ...comfy, ...patch } });
   const select = "rounded border border-ink-600 bg-ink-700 px-2 py-1.5 text-ink-100";
   const textChoices = cfg.connections.filter((c) => c.textModel || d.presets.find((p) => p.id === c.preset)?.defaultTextModel);
+  const roblox = cfg.roblox;
   const imageChoices = [...cfg.connections.filter((c) => c.imageModel).map((c) => c.id), ...(comfy ? ["comfyui"] : [])];
 
   return (
@@ -131,6 +157,8 @@ export function Providers() {
           </div>
         )}
       </Panel>
+      <RobloxUpload value={roblox} stored={!!d.keyPresent.roblox} canStore={d.canStoreKeys} onChange={(r) => setCfg({ ...cfg, roblox: r })}
+        withSaved={withSaved("roblox")} result={results.roblox} setResult={(r) => setResults((all) => ({ ...all, roblox: r }))} />
       <Panel title="Defaults and spending" right={<Button kind="primary" onClick={() => void save()}>Save</Button>}>
         <div className="grid grid-cols-3 gap-4">
           <label className="block text-ink-300">Text model<select value={cfg.defaultText ?? ""} onChange={(e) => setCfg({ ...cfg, defaultText: e.target.value || undefined })} className={`${select} mt-1 w-full`}>

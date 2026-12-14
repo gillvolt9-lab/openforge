@@ -5,6 +5,9 @@ import { Button, Code, Page, Panel, Pill } from "../ui";
 import { Describe } from "../describe";
 import { UiPreview, type SpecNode } from "./uiPreview";
 
+const SCREENS = { shop: "Shop", inventory: "Inventory", rewards: "Daily rewards", settings: "Settings", leaderboard: "Leaderboard", dialog: "Pop-up dialog", menu: "Main menu", hud: "HUD" };
+const THEMES = ["midnight", "gold", "neon", "candy", "forest", "light"];
+const select = "rounded border border-ink-600 bg-ink-700 px-1.5 py-1 text-ink-100";
 const VIEWPORTS = { "Phone 390×844": [390, 844], "Tablet 820×1180": [820, 1180], "Desktop 1280×720": [1280, 720] } as const;
 
 export function UiBuilder() {
@@ -16,7 +19,10 @@ export function UiBuilder() {
   const [name, setName] = useState("MyGui");
   const [overwrite, setOverwrite] = useState(false);
   const [msg, setMsg] = useState<string>();
-  useEffect(() => { void api.uiExample().then(setText); }, []);
+  const [screen, setScreen] = useState("shop");
+  const [theme, setTheme] = useState("midnight");
+  const design = (s: string, t: string) => { setScreen(s); setTheme(t); setGen(undefined); void api.uiDesign(s, t).then(setText); };
+  useEffect(() => design("shop", "midnight"), []);
   useEffect(() => {
     if (!text) return;
     const t = setTimeout(() => void api.uiValidate(text).then(setRes), 250);
@@ -28,7 +34,9 @@ export function UiBuilder() {
 
   return (
     <Page title="UI Builder" subtitle="Structured UI spec → validated → real Roblox instances via generated Luau"
-      actions={<><Button onClick={() => void api.uiExample().then(setText)}>Load example</Button>
+      actions={<>
+        <label className="flex items-center gap-1 text-ink-300">Screen<select aria-label="Screen template" value={screen} onChange={(e) => design(e.target.value, theme)} className={select}>{Object.entries(SCREENS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+        <label className="flex items-center gap-1 text-ink-300">Theme<select aria-label="Screen theme" value={theme} onChange={(e) => design(screen, e.target.value)} className={select}>{THEMES.map((t) => <option key={t}>{t}</option>)}</select></label>
         <Button kind="primary" disabled={!res?.ok} onClick={() => void api.uiGenerate(text).then(setGen)}>Generate Luau</Button></>}>
       <div className="mb-4"><Describe kind="ui" placeholder="A dark shop screen with a gold title, three item cards with buy buttons and a close button" onSpec={(spec) => { setText(JSON.stringify(spec, null, 2)); setGen(undefined); }} /></div>
       <div className="grid grid-cols-2 gap-4">
