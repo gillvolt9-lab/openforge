@@ -66,7 +66,7 @@ Make it look finished: rounded UICorner everywhere, UIGradient on surfaces (a gr
 node = {"class","name","position":[x,y,z],"rotation":[degrees],"size":[x,y,z],"color":"#RRGGBB","material","shape"?,"transparency"?,"anchored"?,"canCollide"?,"brightness"?,"range"?,"children"?}.
 class is Part, WedgePart, SpawnLocation, Model, Folder, PointLight or SpotLight. Only parts have position, size, material (${MATERIALS.join(", ")}) and shape (Block, Ball, Cylinder; Part only). Lights are children of a part and take only color, brightness (0 to 40), range (0 to 60). Every colour is a "#RRGGBB" string. clockTime is 0 to 24. Sibling names are unique. Units are studs, Y is up, the ground is y=0. Parts should touch or rest on each other, not float.`;
   }
-  return `If the request is (close to) one of these motions, reply only {"motion": one of ${MOTION_NAMES.join(", ")}, "speed"?: 0.25 to 3, "intensity"?: 0.3 to 1.6, "loop"?: boolean, "name"?: string}. These are professionally animated, so prefer them.
+  return `If the request is (close to) one of these motions, reply only {"motion": one of ${MOTION_NAMES.join(", ")}, "speed"?: 0.25 to 3, "intensity"?: 0.3 to 1.6, "loop"?: boolean, "name"?: string}. These are hand-authored with anticipation and follow-through, so prefer them.
 Otherwise produce a Roblox animation spec: {"schemaVersion":1,"name":string,"rig":"R15"|"R6","loop":bool,"priority":"Action","keyframes":[{"time":seconds,"poses":{bodyPart:{"rotation":[x,y,z],"position"?:[x,y,z]}}}]}.
 Times strictly increase. Rotations are degrees relative to the rest pose. R15 body parts: ${Object.keys(RIGS.R15).join(", ")}. R6 body parts: ${Object.keys(RIGS.R6).join(", ")}. Pose the same joints in the first keyframe as in later ones.`;
 }
