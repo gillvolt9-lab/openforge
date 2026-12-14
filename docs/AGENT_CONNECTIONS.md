@@ -12,6 +12,9 @@ Common arguments: `--project <dir>` (must contain `.openforge/project.json`, or 
 | Local HTTP clients | Streamable HTTP | **Tested** | `OPENFORGE_HTTP_TOKEN=<16+ chars> node servers/gateway/dist/http.js --project <dir> --port 8787` → `http://127.0.0.1:8787/mcp`, header `Authorization: Bearer <token>` |
 | ChatGPT custom MCP | remote HTTPS + OAuth 2.1 | **Not supported** | OpenAI requires a public HTTPS endpoint and OAuth for authenticated servers ([source](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)). Planned M13; will require an explicit user-run tunnel. |
 
+## One click
+Open a project, then **Connect**. Press **Connect** beside Claude Code, Claude Desktop or Codex and confirm. It registers an `openforge` server that follows whichever project is open in the app, and adds Roblox's own `Roblox_Studio` server if that name is free. Claude Desktop's config is backed up first. No separate Node install is needed. The manual commands below still work.
+
 ## Tools
 **read:** `openforge_project_info`, `openforge_list_files`, `openforge_read_file`, `openforge_list_assets`, `openforge_list_providers`, `openforge_job_status`, `openforge_usage`, `openforge_visual_context`, `openforge_task_list`, `openforge_task_context`, `openforge_run_checks` (Lune/Selene/Rojo), `openforge_ui_validate`, `openforge_ui_generate`, `openforge_inspect_model`.
 **modify** (needs `--allow modify`): `openforge_generate_image`, `openforge_generate_model`, `openforge_cleanup_model` (Blender), `openforge_cancel_generation`, `openforge_visual_profile_update`, `openforge_ui_save`, `openforge_task_create`, `openforge_task_claim`, `openforge_task_update`, `openforge_task_release`, `openforge_task_handoff`.

@@ -5,7 +5,7 @@ import { Button, Code, Page, Panel, Pill } from "../ui";
 import { Describe } from "../describe";
 import { UiPreview, type SpecNode } from "./uiPreview";
 
-const SCREENS = { shop: "Shop", inventory: "Inventory", rewards: "Daily rewards", settings: "Settings", leaderboard: "Leaderboard", dialog: "Pop-up dialog", menu: "Main menu", hud: "HUD" };
+const SCREENS = { shop: "Shop", inventory: "Inventory", rewards: "Daily rewards", battlepass: "Battle pass", quests: "Quests", levels: "Level select", reveal: "Reward reveal", settings: "Settings", leaderboard: "Leaderboard", dialog: "Pop-up dialog", toast: "Notification", menu: "Main menu", hud: "HUD" };
 const THEMES = ["midnight", "gold", "neon", "candy", "forest", "light"];
 const select = "rounded border border-ink-600 bg-ink-700 px-1.5 py-1 text-ink-100";
 const VIEWPORTS = { "Phone 390×844": [390, 844], "Tablet 820×1180": [820, 1180], "Desktop 1280×720": [1280, 720] } as const;

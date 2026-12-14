@@ -53,6 +53,7 @@ export interface AppInfo {
   name: string; version: string; packaged: boolean; platform: string; arch: string; electron: string; node: string;
   dataDir: string; logsDir: string; gatewayScript: string | null; execPath: string;
 }
+export interface ClientView { id: string; label: string; available: boolean; connected: boolean; detail: string }
 export interface PrefsView { theme: "system" | "dark" | "light"; activeSection: string; notifications: boolean }
 
 export interface StudioOp { id: string; op: string; level: string; summary: string; requester: string; state: string; args: unknown; createdAt: string; error?: { code: string; message: string } }
@@ -80,6 +81,10 @@ export interface InvokeApi {
   enhancePrompt(prompt: string): Promise<string>;
   /** Publishes to the user's Roblox account after a native confirmation; null if they decline. */
   uploadToRoblox(id: string): Promise<AssetRecord | null>;
+  connections(allowWrite: boolean): Promise<ClientView[]>;
+  /** Registers the gateway with an agent after a native confirmation; null if declined. */
+  connectClient(id: string, allowWrite: boolean): Promise<string | null>;
+  disconnectClient(id: string): Promise<string | null>;
   textModels(): Promise<TextModelView[]>;
   listModels(connectionId: string): Promise<string[]>;
   draftSpec(kind: "ui" | "ui-freeform" | "scene" | "animation", description: string, connectionId: string): Promise<{ json: string; attempts: number; model: string }>;
@@ -148,7 +153,7 @@ export const API_METHODS = [
   "generate", "generateModel", "modelMesh", "cleanupModel", "blender", "jobs", "cancelJob", "events", "gatewaySnippets", "probeGateway",
   "toolchain", "runQa", "qaRuns", "runProjectChecks", "listTasks", "createTask", "taskContext", "forceReleaseTask",
   "uiDesign", "uiValidate", "uiGenerate", "uiSave", "getProfile", "updateProfile", "addReference", "removeReference", "refThumb",
-  "providerSettings", "saveProviderSettings", "setApiKey", "deleteApiKey", "testProvider", "textModels", "listModels", "draftSpec", "processAsset", "generateAudio", "enhancePrompt", "uploadToRoblox",
+  "providerSettings", "saveProviderSettings", "setApiKey", "deleteApiKey", "testProvider", "textModels", "listModels", "draftSpec", "processAsset", "connections", "connectClient", "disconnectClient", "generateAudio", "enhancePrompt", "uploadToRoblox",
   "appInfo", "getPrefs", "setPrefs", "installToolchain", "revealDataDir", "saveBlenderAddon", "importInbox", "reopenTask", "agentProfiles", "studioScriptSource", "buildGenerate", "buildSave", "setTags", "importAssets", "exportAsset", "regenerate",
   "studioStatus", "studioApprove", "studioDeny", "studioNewCode", "studioInstallPlugin",
 ] as const satisfies ReadonlyArray<keyof InvokeApi>;

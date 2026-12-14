@@ -77,17 +77,21 @@ export class ApiImageProvider implements ImageProvider {
   /** One API round trip; returns the base64 images in the reply. */
   private async call(prompt: string, req: ImageGenerationRequest, index: number, ctx: ProviderContext): Promise<{ images: string[]; costUsd?: number }> {
     const { flavor, model } = this.cfg;
+    const refs = (ctx.references ?? []).map((r) => ({ mime: r.mime, base64: Buffer.from(r.data).toString("base64") }));
+    const styled = refs.length ? `${prompt}\n\nMatch the art style, palette and finish of the reference image(s); do not copy their content.` : prompt;
+    // Icons and pixel items need real transparency, which OpenAI's image models can produce.
+    const transparent = req.preset === "icon" || req.preset === "pixel" ? { background: "transparent", output_format: "png" } : {};
     if (flavor === "openai") {
-      const j = await this.post(`${this.base}/images/generations`, { model, prompt, n: req.count, size: SIZE[req.aspectRatio] ?? "auto" }, ctx);
+      const j = await this.post(`${this.base}/images/generations`, { model, prompt, n: req.count, size: SIZE[req.aspectRatio] ?? "auto", ...transparent }, ctx);
       return { images: (j.data ?? []).map((d: any) => d.b64_json) };
     }
     if (flavor === "openrouter") {
-      const j = await this.post(`${this.base}/images`, { model, prompt, aspect_ratio: req.aspectRatio }, ctx);
+      const j = await this.post(`${this.base}/images`, { model, prompt: styled, aspect_ratio: req.aspectRatio, ...(refs.length ? { input_references: refs.map((r) => ({ type: "image_url", image_url: { url: `data:${r.mime};base64,${r.base64}` } })) } : {}) }, ctx);
       return { images: (j.data ?? []).map((d: any) => d.b64_json), costUsd: j.usage?.cost };
     }
     if (flavor === "gemini") {
       const j = await this.post(`${this.base}/models/${encodeURIComponent(model)}:generateContent`, {
-        contents: [{ parts: [{ text: prompt }] }],
+        contents: [{ parts: [{ text: styled }, ...refs.map((r) => ({ inlineData: { mimeType: r.mime, data: r.base64 } }))] }],
         generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: req.aspectRatio } },
       }, ctx);
       return { images: (j.candidates?.[0]?.content?.parts ?? []).filter((p: any) => p.inlineData ?? p.inline_data).map((p: any) => (p.inlineData ?? p.inline_data).data) };

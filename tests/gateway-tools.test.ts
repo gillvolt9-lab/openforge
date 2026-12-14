@@ -29,6 +29,14 @@ async function connect(allow: string) {
 }
 
 describe("gateway UI + checks + visual tools", () => {
+  it("lets a connected agent steer a designed screen", async () => {
+    const { call } = await connect("read");
+    const r = await call("openforge_ui_design", { brief: { screen: "shop", title: "Fish Market", style: { layout: "list", corners: "sharp" }, items: [{ name: "Cod", price: 5, icon: "gem" }] } });
+    expect(r.body.used).toMatchObject({ layout: "list", corners: "sharp" });
+    expect(JSON.stringify(r.body.spec)).toContain("Fish Market");
+    expect((await call("openforge_ui_generate", { spec: r.body.spec })).isError).toBe(false);
+  });
+
   it("validates, generates, saves UI specs and refuses silent overwrite", async () => {
     const { root, call } = await connect("read,modify");
     const v = await call("openforge_ui_validate", { spec });

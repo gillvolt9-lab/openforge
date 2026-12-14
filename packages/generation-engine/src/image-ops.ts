@@ -174,6 +174,51 @@ export function surfaceMaps(img: Raster, strength = 2): { normal: Raster; roughn
   return { normal: { width, height, rgba: normal }, roughness: { width, height, rgba: roughness } };
 }
 
+/** Resize by averaging each destination pixel's source area (`hard` picks the nearest pixel instead). */
+export function resize(img: Raster, width: number, height: number, hard = false): Raster {
+  const rgba = new Uint8Array(width * height * 4);
+  const sx = img.width / width, sy = img.height / height;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const x0 = Math.floor(x * sx), y0 = Math.floor(y * sy);
+    const x1 = hard ? x0 + 1 : Math.max(x0 + 1, Math.ceil((x + 1) * sx)), y1 = hard ? y0 + 1 : Math.max(y0 + 1, Math.ceil((y + 1) * sy));
+    let r = 0, g = 0, b = 0, a = 0, n = 0;
+    for (let v = y0; v < Math.min(y1, img.height); v++) for (let u = x0; u < Math.min(x1, img.width); u++) {
+      const i = (v * img.width + u) * 4, alpha = img.rgba[i + 3]!;
+      r += img.rgba[i]! * alpha; g += img.rgba[i + 1]! * alpha; b += img.rgba[i + 2]! * alpha; a += alpha; n++;
+    }
+    rgba.set(a ? [Math.round(r / a), Math.round(g / a), Math.round(b / a), Math.round(a / n)] : [0, 0, 0, 0], (y * width + x) * 4);
+  }
+  return { width, height, rgba };
+}
+
+/** Transparent outside the inscribed circle, as Roblox shows badges and game passes. */
+export function circle(img: Raster): Raster {
+  const rgba = img.rgba.slice();
+  const cx = (img.width - 1) / 2, cy = (img.height - 1) / 2, radius = Math.min(img.width, img.height) / 2;
+  for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) {
+    const inside = Math.max(0, Math.min(1, radius - Math.hypot(x - cx, y - cy))); // one soft pixel at the rim
+    const i = (y * img.width + x) * 4 + 3;
+    rgba[i] = Math.round(rgba[i]! * inside);
+  }
+  return { ...img, rgba };
+}
+
+/** Turn a render into the shape its asset type needs. Anything that is not a readable PNG is left as made. */
+export function finishImage(data: Uint8Array, preset: string): { data: Uint8Array; width: number; height: number } | undefined {
+  if (preset !== "badge" && preset !== "gamepass" && preset !== "pixel") return undefined;
+  let img: Raster;
+  try { img = decodePng(data); } catch { return undefined; }
+  let out: Raster;
+  if (preset === "pixel") {
+    let subject = img;
+    try { subject = cutout(img); } catch { /* already transparent, or a busy background: keep it */ }
+    out = resize(resize(subject, 64, 64), 512, 512, true);
+  } else {
+    out = circle(resize(img, 512, 512));
+  }
+  return { data: encodePng(out.width, out.height, out.rgba), width: out.width, height: out.height };
+}
+
 export const ASSET_OPERATIONS = ["cutout", "split", "texture"] as const;
 export type AssetOperation = (typeof ASSET_OPERATIONS)[number];
 

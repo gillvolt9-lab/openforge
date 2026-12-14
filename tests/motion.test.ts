@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MOTIONS, MOTION_NAMES, RIGS, bake, designAnimation, generateAnimation, validateAnimation } from "@openforge/ui-builder";
+import { MOTIONS, MOTION_NAMES, RIGS, bake, designAnimation, flip, generateAnimation, validateAnimation } from "@openforge/ui-builder";
 
 describe("motion quality", () => {
   it("every library motion is a valid spec that bakes and generates", () => {
@@ -35,5 +35,17 @@ describe("motion quality", () => {
     const spec = { schemaVersion: 1, name: "a", rig: "R15", keyframes: [{ time: 0, poses: { Head: { rotation: [0, 0, 0] } } }, { time: 1, poses: { Head: { rotation: [9, 0, 0] } } }] };
     expect(generateAnimation(spec).script.match(/time = /g)).toHaveLength(2);
     expect(generateAnimation({ ...spec, smooth: true }).script.match(/time = /g)!.length).toBeGreaterThan(25);
+  });
+  it("plays one motion's upper body over another's legs, still looping", () => {
+    const walk = designAnimation({ motion: "walk" }), mixed = designAnimation({ motion: "walk", with: "wave" });
+    // the mixed spec is already baked, so compare its frames with the baked walk
+    expect(mixed.keyframes[5]!.poses.LeftUpperLeg).toEqual(bake(walk)[5]!.poses.LeftUpperLeg);
+    expect(mixed.keyframes.every((k) => k.poses.RightUpperArm!.rotation![2]! > 100)).toBe(true); // the waving arm stays raised
+    expect(mixed.keyframes.at(-1)!.poses).toEqual(mixed.keyframes[0]!.poses);
+  });
+  it("mirrors left and right", () => {
+    const wave = designAnimation({ motion: "wave" }), left = designAnimation({ motion: "wave", mirror: true });
+    expect(left.keyframes[0]!.poses.LeftUpperArm!.rotation![2]).toBe(-wave.keyframes[0]!.poses.RightUpperArm!.rotation![2]!);
+    expect(flip(flip(wave))).toEqual(wave);
   });
 });

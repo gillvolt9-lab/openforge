@@ -13,7 +13,7 @@ const HALIGN = E("HorizontalAlignment", ["Left", "Center", "Right"]);
 const VALIGN = E("VerticalAlignment", ["Top", "Center", "Bottom"]);
 const FILL = E("FillDirection", ["Horizontal", "Vertical"]);
 const SORT = E("SortOrder", ["LayoutOrder", "Name"]);
-const FONTS = ["Gotham", "GothamMedium", "GothamBold", "GothamBlack", "SourceSans", "SourceSansBold", "SourceSansSemibold", "Arial", "ArialBold", "Roboto", "RobotoMono", "Code", "Fantasy", "Arcade", "Cartoon", "Oswald", "Michroma", "Ubuntu", "Highway", "FredokaOne", "Nunito", "LuckiestGuy", "Bangers"] as const;
+export const FONTS = ["Gotham", "GothamMedium", "GothamBold", "GothamBlack", "SourceSans", "SourceSansBold", "SourceSansSemibold", "Arial", "ArialBold", "Roboto", "RobotoMono", "Code", "Fantasy", "Arcade", "Cartoon", "Oswald", "Michroma", "Ubuntu", "Highway", "FredokaOne", "Nunito", "LuckiestGuy", "Bangers"] as const;
 
 const GUI_OBJECT: Record<string, PropType> = {
   Position: "UDim2", Size: "UDim2", AnchorPoint: "Vector2", BackgroundColor3: "Color3", BackgroundTransparency: "number",
@@ -43,6 +43,7 @@ export const CLASSES: Record<string, { props: Record<string, PropType>; gui: boo
   UIPadding: { gui: false, props: { PaddingTop: "UDim", PaddingBottom: "UDim", PaddingLeft: "UDim", PaddingRight: "UDim" } },
   UIStroke: { gui: false, props: { Color: "Color3", Thickness: "number", Transparency: "number", ApplyStrokeMode: E("ApplyStrokeMode", ["Contextual", "Border"]) } },
   UICorner: { gui: false, props: { CornerRadius: "UDim" } },
+  UIScale: { gui: false, props: { Scale: "number" } },
   UIGradient: { gui: false, props: { Color: "ColorSequence", Rotation: "number" } },
   UIAspectRatioConstraint: { gui: false, props: { AspectRatio: "number", AspectType: E("AspectType", ["FitWithinMaxSize", "ScaleWithParentSize"]), DominantAxis: E("DominantAxis", ["Width", "Height"]) } },
   UISizeConstraint: { gui: false, props: { MinSize: "Vector2", MaxSize: "Vector2" } },

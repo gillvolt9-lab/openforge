@@ -9,7 +9,7 @@ import { runChecks } from "@openforge/checks";
 import { BridgeClient, BridgeError, OPS, type OpRecord } from "@openforge/bridge";
 import { openforgeHome } from "@openforge/providers";
 import { blenderCleanup, findBlender, inspectGlb } from "@openforge/model-tools";
-import { generateAnimation, generateLuau, generateScene, lintSpec, validateSpec, designScreen, SCREENS, THEME_NAMES, designAnimation, MOTION_NAMES } from "@openforge/ui-builder";
+import { generateAnimation, generateLuau, generateScene, lintSpec, validateSpec, designScreen, resolveStyle, ICON_NAMES, SCREENS, THEME_NAMES, designAnimation, MOTION_NAMES } from "@openforge/ui-builder";
 import { PathError, TaskError, type EventLog, type PermissionPolicy, type Project, type TaskStore, type UsageLedger, type VisualProfile } from "@openforge/core";
 import { AssetStore, type GenerationEngine, processAsset, ASSET_OPERATIONS } from "@openforge/generation-engine";
 
@@ -243,14 +243,24 @@ export function createGateway(deps: GatewayDeps): McpServer {
 
   const SpecArg = z.unknown().describe("UI spec: { schemaVersion: 1, root: ScreenGui node }");
   server.registerTool("openforge_ui_design", {
-    title: "Design a polished game screen",
-    description: `Build a styled Roblox UI spec from content alone; prefer this over writing instance trees by hand. brief: {screen: ${SCREENS.join("|")}, title, subtitle?, theme?: ${THEME_NAMES.join("|")}, accent?: "#RRGGBB", currency?, items?: [{name, detail?, price?, value?, icon? (emoji or rbxassetid://N), rarity?: common|rare|epic|legendary, progress?: 0..1}], buttons?: [{label, style?: primary|secondary|danger}]}. Pass the returned spec to openforge_ui_generate or openforge_ui_save.`,
-    inputSchema: { brief: z.unknown().describe("Screen content") }, annotations: { readOnlyHint: true },
-  }, (a) => guarded("openforge_ui_design", "read", a, () => ({ spec: designScreen(a.brief) })));
+    title: "Design a game screen",
+    description: `Build a styled, animated Roblox UI spec. You decide the content AND the design; do not accept the same look every time: choose a theme, style and layout that fit this game, and change them between screens or when asked.
+brief: {screen: ${SCREENS.join("|")}, title, subtitle?, currency?, progress?, seed?,
+ theme?: ${THEME_NAMES.join("|")} (omit: varies with the title), accent?: "#RRGGBB",
+ style?: {look?: chunky|clean, header?: ribbon|bar|plain, corners?: sharp|round|pill, layout?: grid|list|feature (shop, inventory, rewards), motion?: lively|calm|none,
+   colors?: {panel, card, text, muted, outline, backdrop}, titleFont?, bodyFont?},
+ items?: [{name, detail?, price?, value?, rarity?: common|rare|epic|legendary, progress?: 0..1, badge?,
+   icon?: emoji | rbxassetid://N | ${ICON_NAMES.join("|")},
+   art?: [{x, y, w, h (percent, centred), color, round?: 0..0.5, rotate?, ring?: px, text?}] up to 16 shapes to draw your own icon}],
+ buttons?: [{label, style?: primary|secondary|danger}],
+ overrides?: [{name, props?, remove?}] to change any generated element exactly}.
+Returns the spec and the style that was used. Pass the spec to openforge_ui_generate or openforge_ui_save.`,
+    inputSchema: { brief: z.unknown().describe("Screen content and design choices") }, annotations: { readOnlyHint: true },
+  }, (a) => guarded("openforge_ui_design", "read", a, () => ({ spec: designScreen(a.brief), used: resolveStyle(a.brief) })));
 
   server.registerTool("openforge_animation_design", {
     title: "Design a high-quality R15 animation",
-    description: `Get an authored motion with anticipation, weight and follow-through instead of writing keyframes: {motion: ${MOTION_NAMES.join("|")}, speed?: 0.25..3, intensity?: 0.3..1.6, loop?, name?}. Pass the returned spec to openforge_animation_generate.`,
+    description: `Get an authored motion with anticipation, weight and follow-through instead of writing keyframes: {motion: ${MOTION_NAMES.join("|")}, speed?: 0.25..3, intensity?: 0.3..1.6, loop?, with?: second motion for the upper body (walk while waving), mirror?: swap left/right, name?}. Pass the returned spec to openforge_animation_generate.`,
     inputSchema: { brief: z.unknown().describe("Motion choice") }, annotations: { readOnlyHint: true },
   }, (a) => guarded("openforge_animation_design", "read", a, () => ({ spec: designAnimation(a.brief) })));
 

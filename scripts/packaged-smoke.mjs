@@ -183,6 +183,10 @@ try {
   await c2.shot("06-settings");
   await nav(c2, "UI Builder"); await sleep(800);
   step("builders offer Describe it", await c2.evalJs(`!!document.querySelector('textarea[aria-label="Description"]')`));
+  await nav(c2, "Connect"); await sleep(1500);
+  const agents = await c2.evalJs("window.openforge.connections(true)");
+  step("Connect page detects agents (read only)", agents.length === 3 && await c2.evalJs(`document.body.innerText.includes("Connect Roblox Studio")`), agents.map((a) => `${a.id}:${a.available ? "found" : "missing"}`).join(" "));
+  await c2.shot("10-connect");
   await nav(c2, "Animation Builder"); await sleep(800);
   await c2.evalJs(`(() => { const el = document.querySelector('[aria-label="Motion library"]'); const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set; set.call(el, "run"); el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
   await sleep(500);

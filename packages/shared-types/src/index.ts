@@ -74,6 +74,9 @@ export const IMAGE_PRESETS = {
   character: { label: "Character", prompt: "stylized game character concept art, full body, centered, clean shapes, rich color, rim lighting, plain background, sharp focus, highly detailed", negative: "extra limbs, extra fingers, deformed hands, bad anatomy, cropped head" },
   environment: { label: "Environment", prompt: "stylized game environment concept art, wide shot, strong composition, layered depth, volumetric light, vibrant color grading, highly detailed", negative: "people, user interface, frame" },
   texture: { label: "Texture", prompt: "game material texture, flat top-down view, fills the whole frame, even lighting, stylized hand painted, crisp detail", negative: "single object, perspective, cast shadow, vignette, border" },
+  badge: { label: "Badge (512 circle)", prompt: "game achievement badge emblem, centered symbol inside a circular medal, bold rim, glossy stylized render, vibrant colors, fills the frame", negative: "square frame, multiple badges" },
+  gamepass: { label: "Game pass (512 circle)", prompt: "game pass artwork, one bold centered hero object, radial burst background, high contrast, saturated colors, glossy stylized render, fills the frame", negative: "multiple objects, small subject" },
+  pixel: { label: "Pixel item", prompt: "pixel art game item sprite, single object, centered, crisp hard edges, limited palette, plain solid background", negative: "gradient background, anti-aliasing, 3d render, photo" },
   thumbnail: { label: "Thumbnail", prompt: "game thumbnail key art, dynamic composition, dramatic lighting, saturated colors, cinematic, sharp focus, highly detailed", negative: "logo, frame" },
 } as const;
 export type ImagePreset = keyof typeof IMAGE_PRESETS;

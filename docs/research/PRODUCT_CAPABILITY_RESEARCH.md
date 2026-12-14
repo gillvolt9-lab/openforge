@@ -37,3 +37,15 @@ Evidence levels: **S** = seen in a tool schema/description · **D** = vendor doc
 ## Providers to research in M4 (not yet verified — do not rely on any of these)
 
 Hosted image APIs (OpenAI Images and others), ComfyUI (local HTTP API), a hosted 3D generation service, Blender headless. Each needs: auth scheme, async/job model, cancellation, rate limits, pricing data, content/licence policy — read from the vendor's own docs before an adapter is written.
+
+## ForgeGUI comparison, 2026-12-14
+Sources: forgegui.com (home, docs, community assets), third-party reviews, and the tool descriptions of its MCP server. No paid generation was run.
+
+- Strengths: hosted image models give crisp 2D icons and thumbnails on transparency; text-to-3D with textures; reference-guided style; one-click export; sound and music.
+- Limits: GUI output is images that must be rebuilt as interfaces (reviewers); its rigging and animation target the provider's rig, and its tool description says Roblox R15 retargeting is not part of it.
+- OpenForge's direction: working Roblox instances, real R15 KeyframeSequences, bring-your-own provider, and agent control over the design.
+- Still behind: image quality without a hosted model key, AI rigging and animation generation, skyboxes, turning a picture into a UI.
+
+## Making generated UI look less generic
+Common advice: avoid default gradients, identical rounded cards and vague prompting; give every choice a reason; use real references; keep to two fonts and one accent. Applied here as dark outlines, hard two-tone shine, a title ribbon that breaks the frame, a featured item, drawn icons and per-title variation. The game-specific points are design judgment; the search found no game-UI source for them.
+

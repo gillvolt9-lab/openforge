@@ -4,6 +4,7 @@
  */
 import { validateAnimation, RIGS } from "./animation.js";
 import { designAnimation, MOTION_NAMES } from "./motion.js";
+import { ICON_NAMES } from "./icons.js";
 import { designScreen, SAMPLES, SCREENS, THEME_NAMES } from "./design.js";
 import { CLASSES } from "./props.js";
 import { validateSpec } from "./schema.js";
@@ -46,8 +47,10 @@ function instructions(kind: SpecKind): string {
     return `You write the content of a game screen; the layout and styling are done for you. Reply with:
 {"screen","title","subtitle"?,"theme","accent"?,"currency"?,"items":[...],"buttons":[...]}
 screen: one of ${SCREENS.join(", ")}. theme: one of ${THEME_NAMES.join(", ")}; pick the one that suits the game. accent: optional "#RRGGBB".
-item: {"name","detail"?,"price"?,"value"?,"icon" (one common emoji),"rarity"? (common, rare, epic, legendary),"progress"? (0 to 1)}. button: {"label","style"? (primary, secondary, danger)}.
-shop, inventory, rewards, settings and leaderboard need items. menu and dialog need buttons. hud uses items (stat bars) and buttons. In settings, value "on" or "off" makes a toggle. In rewards, progress 1 means already claimed.
+"style" (optional) changes the design, so use it to fit the request: {"look": "chunky"|"clean", "header": "ribbon"|"bar"|"plain", "corners": "sharp"|"round"|"pill", "layout": "grid"|"list"|"feature", "colors": {"panel","card","text","outline"}}.
+item icons may be an emoji or one of ${ICON_NAMES.join(", ")} (drawn art; prefer these).
+item: {"name","detail"?,"price"?,"value"?,"icon" (one common emoji),"rarity"? (common, rare, epic, legendary),"progress"? (0 to 1),"badge"? (short ribbon such as NEW or -50%)}. button: {"label","style"? (primary, secondary, danger)}.
+Every screen except menu, dialog and hud needs items. battlepass: tiers in order, progress 1 claimed, 0.5 ready, 0 locked, plus top-level "progress". quests: progress per quest, value is the reward. levels: value is stars earned (0 to 3), progress 0 means locked. reveal: one item, the prize. toast: a short notification that slides in and leaves (title, subtitle, one item). menu and dialog need buttons. hud uses items (stat bars) and buttons. In settings, value "on" or "off" makes a toggle. In rewards, progress 1 means already claimed.
 Write specific, playful names and short details that fit the request. Use at most 24 items.`;
   }
   if (kind === "ui-freeform") {
@@ -55,6 +58,7 @@ Write specific, playful names and short details that fit the request. Use at mos
     return `Produce a Roblox UI spec: {"schemaVersion":1,"root":node}. node = {"class","name","props","children","interactions"?,"onActivated"?}. The root is a ScreenGui. Names are unique, start with a letter, and use letters, digits, _ and spaces.
 Value formats: UDim2 = [xScale,xOffset,yScale,yOffset], UDim = [scale,offset], Vector2 = [x,y], Color3 = "#RRGGBB", enums = the value name, assetId = "" unless given.
 Buttons may have "interactions": {"hover": props, "press": props, "tweenSeconds": 0.12} and "onActivated": [{"do":"show"|"hide"|"toggle","target":name} or {"do":"custom","name":identifier}].
+Add "animate": [{"type": "pop"|"fade"|"slide"|"pulse"|"float"|"spin"|"shine"|"fill"|"countup", "delay"?: seconds}] to elements that should move when the screen opens (cascade cards by delay), and "grow": 1.04 in button interactions.
 Set TextSize (14 or more) and Font on every text element. Prefer scale sizing so it works on phones; tap targets at least 44px.
 Classes and their allowed properties (use no others):
 ${classes}
@@ -66,7 +70,7 @@ Make it look finished: rounded UICorner everywhere, UIGradient on surfaces (a gr
 node = {"class","name","position":[x,y,z],"rotation":[degrees],"size":[x,y,z],"color":"#RRGGBB","material","shape"?,"transparency"?,"anchored"?,"canCollide"?,"brightness"?,"range"?,"children"?}.
 class is Part, WedgePart, SpawnLocation, Model, Folder, PointLight or SpotLight. Only parts have position, size, material (${MATERIALS.join(", ")}) and shape (Block, Ball, Cylinder; Part only). Lights are children of a part and take only color, brightness (0 to 40), range (0 to 60). Every colour is a "#RRGGBB" string. clockTime is 0 to 24. Sibling names are unique. Units are studs, Y is up, the ground is y=0. Parts should touch or rest on each other, not float.`;
   }
-  return `If the request is (close to) one of these motions, reply only {"motion": one of ${MOTION_NAMES.join(", ")}, "speed"?: 0.25 to 3, "intensity"?: 0.3 to 1.6, "loop"?: boolean, "name"?: string}. These are hand-authored with anticipation and follow-through, so prefer them.
+  return `If the request is (close to) one of these motions, reply only {"motion": one of ${MOTION_NAMES.join(", ")}, "speed"?: 0.25 to 3, "intensity"?: 0.3 to 1.6, "loop"?: boolean, "with"?: a second motion for the upper body, "mirror"?: boolean, "name"?: string}. These are hand-authored with anticipation and follow-through, so prefer them.
 Otherwise produce a Roblox animation spec: {"schemaVersion":1,"name":string,"rig":"R15"|"R6","loop":bool,"priority":"Action","keyframes":[{"time":seconds,"poses":{bodyPart:{"rotation":[x,y,z],"position"?:[x,y,z]}}}]}.
 Times strictly increase. Rotations are degrees relative to the rest pose. R15 body parts: ${Object.keys(RIGS.R15).join(", ")}. R6 body parts: ${Object.keys(RIGS.R6).join(", ")}. Pose the same joints in the first keyframe as in later ones.`;
 }

@@ -15,6 +15,8 @@ export interface ProviderContext {
   signal: AbortSignal;
   /** Report progress in [0,1]. */
   onProgress(fraction: number): void;
+  /** The project's style reference images, for services that accept them. */
+  references?: Array<{ mime: string; data: Uint8Array }>;
 }
 
 /** Errors a provider can mark as safe to retry (rate limit, transient network). */

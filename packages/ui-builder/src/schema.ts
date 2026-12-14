@@ -1,8 +1,11 @@
 import { z } from "zod";
 import { CLASSES, TWEENABLE, type PropType } from "./props.js";
 
-export const MAX_NODES = 800;
+export const MAX_NODES = 2000;
 export const MAX_DEPTH = 12;
+
+export const ANIMATIONS = ["pop", "fade", "slide", "pulse", "float", "spin", "shine", "fill", "countup", "autohide"] as const;
+export interface UiAnimation { type: (typeof ANIMATIONS)[number]; delay?: number; duration?: number }
 
 export interface UiNode {
   class: string;
@@ -10,7 +13,9 @@ export interface UiNode {
   props?: Record<string, unknown>;
   children?: UiNode[];
   /** Tween applied while hovering / pressing a button. */
-  interactions?: { hover?: Record<string, unknown>; press?: Record<string, unknown>; tweenSeconds?: number };
+  interactions?: { hover?: Record<string, unknown>; press?: Record<string, unknown>; tweenSeconds?: number; grow?: number };
+  /** Motion played by the generated script whenever the screen appears. */
+  animate?: UiAnimation[];
   onActivated?: Array<{ do: "show" | "hide" | "toggle"; target: string } | { do: "custom"; name: string }>;
 }
 
@@ -25,7 +30,8 @@ const Node: z.ZodType<UiNode> = z.lazy(() =>
     name: z.string().regex(/^[A-Za-z][A-Za-z0-9_ ]{0,50}$/, "names start with a letter; letters, digits, _ and spaces only"),
     props: z.record(z.string(), z.unknown()).optional(),
     children: z.array(Node).optional(),
-    interactions: z.object({ hover: z.record(z.string(), z.unknown()).optional(), press: z.record(z.string(), z.unknown()).optional(), tweenSeconds: z.number().min(0.02).max(2).optional() }).strict().optional(),
+    interactions: z.object({ hover: z.record(z.string(), z.unknown()).optional(), press: z.record(z.string(), z.unknown()).optional(), tweenSeconds: z.number().min(0.02).max(2).optional(), grow: z.number().min(1).max(1.3).optional() }).strict().optional(),
+    animate: z.array(z.object({ type: z.enum(ANIMATIONS), delay: z.number().min(0).max(30).optional(), duration: z.number().min(0.05).max(30).optional() }).strict()).max(5).optional(),
     onActivated: z.array(Action).max(10).optional(),
   }).strict(),
 );
@@ -78,6 +84,10 @@ export function validateSpec(input: unknown): Validated {
       if (!t) { errors.push(`${at}: ${n.class} has no supported property "${k}"`); continue; }
       const bad = checkValue(t, v);
       if (bad) errors.push(`${at}.${k}: ${bad}`);
+    }
+    for (const a of n.animate ?? []) {
+      if (!def.gui) errors.push(`${at}.animate: only GuiObjects can be animated`);
+      if (a.type === "countup" && !["TextLabel", "TextButton"].includes(n.class)) errors.push(`${at}.animate: countup needs a text element`);
     }
     if ((n.interactions || n.onActivated) && !def.button) errors.push(`${at}: interactions/onActivated need a TextButton or ImageButton`);
     for (const which of ["hover", "press"] as const) {

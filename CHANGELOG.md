@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 (2026-12-14)
+- Connect page: one click registers OpenForge (and Roblox's own Studio server) with Claude Code, Claude Desktop or Codex; three steps for the Studio plugin. The agent follows whichever project is open.
+- A hand-made game look: thick outlines, hard-edged shine, ribbon titles, drawn icons in place of emoji, price buttons with coins.
+- Agents steer the design: look, header, corners, grid/list/featured layout, colours, fonts, motion, their own drawn icons and per-element overrides. Unspecified choices vary with the title.
+- UI animation: windows spring open, cards cascade, shine, pulse, spin, float, filling bars, counting numbers, hover growth, notifications that leave.
+- New screens: battle pass, quests, level select, reward reveal, notification. Ribbon badges.
+- 30 motions (was 14), upper-body layering (walk while waving) and mirroring.
+- Image types: badge and game pass (512 circle), pixel item; real transparency on OpenAI; style references on OpenRouter and Gemini.
+
 ## 0.4.0 (2026-12-14)
 - Designed screens: shop, inventory, daily rewards, settings, leaderboard, pop-up, main menu and HUD in six themes, built from content alone. In the UI Builder, "Describe it", and the `openforge_ui_design` MCP tool.
 - Image "kind of art" presets; the built-in ComfyUI workflow now composes at the model's native size, then enlarges and re-details.

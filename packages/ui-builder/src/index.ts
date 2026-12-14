@@ -6,4 +6,5 @@ export * from "./scene.js";
 export * from "./animation.js";
 export * from "./assist.js";
 export * from "./design.js";
+export * from "./icons.js";
 export * from "./motion.js";

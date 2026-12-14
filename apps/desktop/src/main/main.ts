@@ -7,6 +7,7 @@ import { openforgeHome } from "@openforge/providers";
 import type { AppInfo, InvokeApi, PrefsView } from "../shared/api.js";
 import { ASSET_OPERATIONS } from "@openforge/generation-engine";
 import { z } from "zod";
+import { CLIENTS, connect, connectPlan, disconnect } from "./connect.js";
 import { API_METHODS } from "../shared/api.js";
 import { isSection, SECTIONS } from "../shared/sections.js";
 import { PrefsStore, RendererPrefs } from "./prefs.js";
@@ -102,6 +103,14 @@ function buildHandlers(): InvokeApi {
     saveProviderSettings: (c) => service.saveProviderSettings(c),
     setApiKey: (a, k) => service.setApiKey(String(a), String(k)),
     textModels: () => service.textModels(),
+    connections: (w) => service.connections(Boolean(w)),
+    connectClient: async (id, w) => {
+      const client = z.enum(CLIENTS).parse(id);
+      const server = service.gatewayServer(Boolean(w));
+      const r = await dialog.showMessageBox(mainWindow!, { type: "question", buttons: ["Cancel", "Connect"], defaultId: 1, cancelId: 0, message: `Connect ${client} to OpenForge?`, detail: `${connectPlan(client)}\n\nThe agent will be able to ${w ? "read the open project and write inside its .openforge folder" : "read the open project"}. Changes to Roblox Studio still need your approval.` });
+      return r.response === 1 ? connect(client, server) : null;
+    },
+    disconnectClient: async (id) => disconnect(z.enum(CLIENTS).parse(id)),
     generateAudio: (p, k, s) => service.generateAudio(String(p), k === "music" ? "music" : "sfx", typeof s === "number" ? s : null),
     enhancePrompt: (p) => service.enhancePrompt(z.string().min(1).max(1000).parse(p)),
     uploadToRoblox: async (id) => {

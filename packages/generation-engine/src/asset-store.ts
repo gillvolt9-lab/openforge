@@ -54,6 +54,11 @@ export class AssetStore {
     return this.add({ ...file, license: parent.license }, { provider, synthetic: parent.synthetic, prompt: parent.prompt, derivedFrom: parent.id, version: parent.version + 1, profileVersion: parent.profileVersion, promptSent: parent.promptSent });
   }
 
+  /** Read a project file by its relative path (path-checked). */
+  readProjectFile(rel: string): Uint8Array {
+    return fs.readFileSync(this.project.resolve(rel));
+  }
+
   /** Absolute path of an asset's file (inside the project). */
   filePath(record: AssetRecord): string {
     return path.join(this.project.root, record.file);

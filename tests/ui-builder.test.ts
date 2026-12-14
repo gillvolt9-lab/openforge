@@ -42,10 +42,10 @@ describe("UI spec validation", () => {
 describe("Luau generation", () => {
   it("emits real constructors, enums and atomic parenting", () => {
     const g = generateLuau(example);
-    expect(g.buildScript).toContain('class = "ScreenGui"');
-    expect(g.buildScript).toContain("UDim2.new(0, 120, 0, 48)");
-    expect(g.buildScript).toContain("Color3.fromRGB(227, 184, 102)");
-    expect(g.buildScript).toContain("Font = Enum.Font.GothamBold");
+    expect(g.buildScript).toContain('{"ScreenGui",');
+    expect(g.buildScript).toContain("U2(0,120,0,48)");
+    expect(g.buildScript).toContain("C(227,184,102)");
+    expect(g.buildScript).toContain("Font=F.GothamBold");
     expect(g.buildScript).toContain('game:GetService("StarterGui")');
     expect(g.buildScript.indexOf("local root = build(tree, nil)")).toBeLessThan(g.buildScript.indexOf("root.Parent = parent"));
     expect(g.runtimeScript).toContain('actions:Fire("shopOpened", button)');
@@ -60,7 +60,7 @@ describe("Luau generation", () => {
   it("neutralises hostile text so it cannot break out of string literals", () => {
     const s = clone(); s.root.children[0].props.Text = 'x"]]) game:Destroy() --\n\0';
     const code = generateLuau(s).buildScript;
-    expect(code).toContain('Text = "x\\"]]) game:Destroy() --\\n\\000"');
+    expect(code).toContain('Text="x\\"]]) game:Destroy() --\\n\\000"');
     expect(code).not.toMatch(/^game:Destroy/m);
   });
   it("embeds the runtime script safely even if it contains long-bracket terminators", () => {

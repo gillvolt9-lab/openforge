@@ -4,7 +4,7 @@ export const SECTIONS = [
   { id: "agents", label: "AI Agents" }, { id: "studio", label: "AI Studio" }, { id: "assets", label: "Asset Library" },
   { id: "ui", label: "UI Builder" }, { id: "3d", label: "3D Builder" },
   { id: "scene", label: "Scene Builder" }, { id: "animation", label: "Animation Builder" }, { id: "roblox", label: "Roblox Studio" },
-  { id: "mcp", label: "MCP Servers" }, { id: "integrations", label: "Integrations" }, { id: "tasks", label: "Task Manager" },
+  { id: "mcp", label: "Connect" }, { id: "integrations", label: "Integrations" }, { id: "tasks", label: "Task Manager" },
   { id: "review", label: "Change Review" }, { id: "qa", label: "QA Center" }, { id: "settings", label: "Settings" },
 ] as const;
 export type SectionId = (typeof SECTIONS)[number]["id"];

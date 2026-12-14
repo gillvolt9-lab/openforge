@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { AudioRequest, ImageGenerationRequest, Model3DRequest, type AssetRecord, type JobStatus, type ProviderCapabilities, IMAGE_PRESETS, IMAGE_PRESET_NEGATIVE } from "@openforge/shared-types";
 import type { UsageLedger, VisualProfile } from "@openforge/core";
 import { AssetStore } from "./asset-store.js";
+import { finishImage } from "./image-ops.js";
 import { ProviderError, type GeneratedFile, type AudioProvider, type ImageProvider, type Model3DProvider, type ProviderContext, type UsageReport } from "./provider.js";
 
 export interface Job {
@@ -92,6 +93,16 @@ export class GenerationEngine {
     if (spent + est > limit) throw new SpendLimitError(`Daily spend limit $${limit.toFixed(2)} would be exceeded (spent $${spent.toFixed(2)}, this job ~$${est.toFixed(2)}).`);
   }
 
+  /** Up to three of the project's style references that match the request. */
+  private references(prompt: string): Array<{ mime: string; data: Uint8Array }> {
+    return (this.opts.visualProfile?.retrieve(prompt, { limit: 3 }).references ?? []).flatMap((ref) => {
+      const ext = ref.file.split(".").pop()!.toLowerCase();
+      try {
+        return [{ mime: `image/${ext === "jpg" ? "jpeg" : ext}`, data: this.store.readProjectFile(ref.file) }];
+      } catch { return []; }
+    });
+  }
+
   private styled(prompt: string, useProfile: boolean): { sent: string; negative?: string; profileVersion?: number } {
     if (!useProfile || !this.opts.visualProfile) return { sent: prompt };
     const ctx = this.opts.visualProfile.retrieve(prompt);
@@ -109,7 +120,11 @@ export class GenerationEngine {
     const negative = [request.negativePrompt, preset.negative, preset.prompt && IMAGE_PRESET_NEGATIVE, styled.negative].filter(Boolean).join(", ") || undefined;
     const sent = { ...request, prompt: styled.sent, negativePrompt: negative };
     const style = styled;
-    return this.launch("image", id, request, style, (ctx) => (provider as ImageProvider).generateImage(sent, ctx));
+    const references = request.useVisualProfile ? this.references(request.prompt) : [];
+    return this.launch("image", id, request, style, async (ctx) => {
+      const out = await (provider as ImageProvider).generateImage(sent, { ...ctx, ...(references.length ? { references } : {}) });
+      return { ...out, files: out.files.map((f) => ({ ...f, ...finishImage(f.data, request.preset) })) };
+    });
   }
 
   submitModel(input: unknown): Job {

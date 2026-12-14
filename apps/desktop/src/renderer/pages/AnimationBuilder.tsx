@@ -86,6 +86,10 @@ export function AnimationBuilder() {
   const [t, setT] = useState(0.5);
   const [smooth, setSmooth] = useState(true);
   const load = (s: any) => { setName(s.name); setRig(s.rig); setLoop(s.loop ?? true); setSmooth(s.smooth ?? true); setFrames(s.keyframes); setIndex(0); setT(0); setPlaying(false); setPart(Object.keys(s.keyframes[0]?.poses ?? {})[0] ?? Object.keys(RIG[s.rig as "R15" | "R6"])[0]!); };
+  const [motion, setMotion] = useState("");
+  const [upper, setUpper] = useState("");
+  const [mirrored, setMirrored] = useState(false);
+  const pick = (m: string, u: string, mirror: boolean) => { setMotion(m); setUpper(u); setMirrored(mirror); if (m) load(designAnimation({ motion: m, with: u || undefined, mirror })); };
   // what Studio will receive, so the preview moves the same way
   const shownFrames = useMemo(() => (smooth ? (bake({ keyframes: frames, loop }) as Frame[]) : frames), [frames, loop, smooth]);
   const duration = frames.at(-1)!.time;
@@ -114,7 +118,9 @@ export function AnimationBuilder() {
         <select aria-label="Rig" value={rig} className={field} onChange={(e) => { const r = e.target.value as "R15" | "R6"; setRig(r); setPart(Object.keys(RIG[r])[0]!); setFrames([{ time: 0, poses: {} }]); setIndex(0); setT(0); }}><option>R15</option><option>R6</option></select>
         <label className="flex items-center gap-1 text-ink-300"><input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} />loop</label>
         <label className="flex items-center gap-1 text-ink-300" title="Smooth curves and follow-through between your key poses"><input type="checkbox" checked={smooth} onChange={(e) => setSmooth(e.target.checked)} />smooth</label>
-        <select aria-label="Motion library" value="" className={field} onChange={(e) => e.target.value && load(designAnimation({ motion: e.target.value }))}><option value="">Motion library…</option>{MOTION_NAMES.map((m) => <option key={m}>{m}</option>)}</select>
+        <select aria-label="Motion library" value={motion} className={field} onChange={(e) => pick(e.target.value, upper, mirrored)}><option value="">Motion library…</option>{MOTION_NAMES.map((m) => <option key={m}>{m}</option>)}</select>
+        <select aria-label="Upper body motion" title="Play a second motion on the upper body" value={upper} disabled={!motion} className={field} onChange={(e) => pick(motion, e.target.value, mirrored)}><option value="">+ upper body…</option>{MOTION_NAMES.map((m) => <option key={m}>{m}</option>)}</select>
+        <label className="flex items-center gap-1 text-ink-300"><input type="checkbox" disabled={!motion} checked={mirrored} onChange={(e) => pick(motion, upper, e.target.checked)} />mirror</label>
       </>}>
       <div className="mb-3"><Describe kind="animation" placeholder="A cheerful wave with the right arm, looping" onSpec={load} /></div>
       <div className="grid grid-cols-[220px_1fr_280px] gap-4">

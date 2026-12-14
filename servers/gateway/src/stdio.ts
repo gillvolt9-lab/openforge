@@ -1,5 +1,8 @@
 #!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
 import { parseArgs } from "node:util";
+import { openforgeHome } from "@openforge/providers";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { bootstrap } from "./bootstrap.js";
 
@@ -11,7 +14,14 @@ const { values } = parseArgs({
     init: { type: "boolean", default: false },
   },
 });
-const projectRoot = values.project ?? process.env.OPENFORGE_PROJECT;
+const requested = values.project ?? process.env.OPENFORGE_PROJECT;
+// "current" is the project last opened in the OpenForge app, so agents never need re-configuring.
+const currentFile = path.join(openforgeHome(), "current-project");
+const projectRoot = requested !== "current" ? requested : fs.existsSync(currentFile) ? fs.readFileSync(currentFile, "utf8").trim() : undefined;
+if (requested === "current" && !projectRoot) {
+  console.error("Open a project in the OpenForge app first, then start the agent again.");
+  process.exit(2);
+}
 if (!projectRoot) {
   console.error("Usage: openforge-gateway --project <dir> [--allow read,modify] [--init]");
   process.exit(2);

@@ -14,6 +14,7 @@ import { comfyPython, defaultCredentialStore, listModels, loadProviderConfig, op
 import { designScreen, draftSpec, extractJson, SAMPLES, generateAnimation, generateLuau, generateScene, lintSpec, validateSpec } from "@openforge/ui-builder";
 import { processAsset, type AssetOperation, type Job } from "@openforge/generation-engine";
 import type { VisualReference } from "@openforge/shared-types";
+import { connectionStatus, type Server } from "./connect.js";
 import { PrefsStore } from "./prefs.js";
 import type { AgentView, CheckView, Dashboard, GatewaySnippets, JobView, ProviderSettings, QaRun, TaskContextView, ToolchainItem, ToolView, UiResult } from "../shared/api.js";
 
@@ -106,6 +107,8 @@ export class Service {
     const ws = await buildWorkspace(project);
     const log = new EventLog(path.join(HOME_STATE, "state", `${project.manifest.id}.sqlite`));
     this.ws = { ...ws, project, log };
+    fs.mkdirSync(openforgeHome(), { recursive: true });
+    fs.writeFileSync(path.join(openforgeHome(), "current-project"), project.root);
     this.env.prefs.patch({ recent: [project.root, ...this.recent().filter((p) => p !== project.root)].slice(0, 10) });
   }
 
@@ -315,6 +318,15 @@ export class Service {
   jobs = async () => (await this.need()).engine.listJobs().map((j) => this.jobView(j));
   cancelJob = async (id: string) => (await this.need()).engine.cancel(id);
   events = async (limit: number) => (await this.need()).log.list({ limit });
+
+  /** The command agents launch. The packaged app runs it itself, so no separate Node install is needed. */
+  gatewayServer(allowWrite: boolean): Server {
+    const script = this.gatewayScript();
+    if (!script) throw new Error("Gateway bundle not found.");
+    const args = [script, "--project", "current", "--allow", allowWrite ? "read,modify" : "read"];
+    return this.env.packaged ? { command: process.execPath, args, env: { ELECTRON_RUN_AS_NODE: "1" } } : { command: "node", args };
+  }
+  connections = (allowWrite: boolean) => connectionStatus(this.gatewayServer(allowWrite));
 
   async gatewaySnippets(allow: string): Promise<GatewaySnippets> {
     const ws = await this.need();

@@ -108,7 +108,8 @@ function stride(period: number, contact: Short, down: Short, passing: Short, up:
   return [...half.map((p, i) => k((period * i) / 8, p)), ...half.map((p, i) => k(period / 2 + (period * i) / 8, mirror(p))), k(period, contact)];
 }
 
-export const MOTION_NAMES = ["idle", "walk", "run", "jump", "wave", "cheer", "dance", "punch", "slash", "throw", "hit", "fall", "point", "bow"] as const;
+export const MOTION_NAMES = ["idle", "walk", "run", "jump", "wave", "cheer", "dance", "punch", "slash", "throw", "hit", "fall", "point", "bow",
+  "sneak", "sit", "kick", "uppercut", "block", "cast", "shoot", "climb", "roll", "backflip", "clap", "salute", "laugh", "shrug", "mine", "victory"] as const;
 export type MotionName = (typeof MOTION_NAMES)[number];
 
 interface Motion { loop: boolean; priority: AnimationSpec["priority"]; keys: Array<[number, Short]> }
@@ -217,7 +218,144 @@ export const MOTIONS: Record<MotionName, Motion> = {
     k(1.45, stand, { hip: [-19, 0, 0], chest: [-38, 0, 0], head: [-20, 0, 0], ra: [46, 0, -26], re: [86, 0, 0], la: [-30, 0, -22], ll: [19, 0, 0], rl: [19, 0, 0] }),
     k(2.1, stand),
   ] },
+  sneak: { loop: true, priority: "Movement", keys: stride(1.3,
+    { y: -0.48, hip: [-6, 6, 0], chest: [-24, -8, 0], head: [20, 4, 0], ll: [66, 0, 0], lk: [-64, 0, 0], lf: [0, 0, 0], rl: [14, 0, 0], rk: [-68, 0, 0], rf: [48, 0, 0], la: [18, 0, -22], ra: [48, 0, 22], le: [58, 0, 0], re: [70, 0, 0] },
+    { y: -0.54, hip: [-6, 3, 2], chest: [-26, -4, 0], head: [22, 2, 0], ll: [62, 0, 0], lk: [-76, 0, 0], lf: [14, 0, 0], rl: [22, 0, 0], rk: [-92, 0, 0], rf: [40, 0, 0], la: [24, 0, -22], ra: [42, 0, 22], le: [60, 0, 0], re: [66, 0, 0] },
+    { y: -0.42, hip: [-6, 0, 3], chest: [-24, 0, -2], head: [20, 0, 1], ll: [42, 0, 0], lk: [-62, 0, 0], lf: [20, 0, 0], rl: [54, 0, 0], rk: [-108, 0, 0], rf: [30, 0, 0], la: [32, 0, -22], ra: [34, 0, 22], le: [62, 0, 0], re: [64, 0, 0] },
+    { y: -0.4, hip: [-6, -3, 1], chest: [-24, 4, -1], head: [20, -2, 0], ll: [26, 0, 0], lk: [-54, 0, 0], lf: [28, 0, 0], rl: [74, 0, 0], rk: [-86, 0, 0], rf: [8, 0, 0], la: [40, 0, -22], ra: [26, 0, 22], le: [68, 0, 0], re: [60, 0, 0] }) },
+  sit: { loop: true, priority: "Core", keys: (() => {
+    const seat: Short = { y: -1.0, chest: [0, 0, 0], head: [0, 0, 0], ll: [92, 0, -4], lk: [-92, 0, 0], lf: [0, 0, 0], rl: [92, 0, 4], rk: [-92, 0, 0], rf: [0, 0, 0], la: [34, 0, -6], le: [34, 0, 0], ra: [34, 0, 6], re: [34, 0, 0] };
+    return [k(0, stand, seat), k(1.6, stand, seat, { chest: [3, 4, 0], head: [-4, -14, 0] }), k(3.2, stand, seat, { chest: [-2, -3, 0], head: [2, 12, 0] }), k(4.4, stand, seat)];
+  })() },
+  kick: { loop: false, priority: "Action", keys: [
+    k(0, stand),
+    k(0.22, stand, { y: -0.14, chest: [-6, -10, 0], la: [34, 0, -26], ra: [20, 0, 24], le: [70, 0, 0], re: [70, 0, 0], ll: [8, 0, -3], lk: [-16, 0, 0], rl: [-24, 0, 3], rk: [-60, 0, 0] }),
+    k(0.38, stand, { y: -0.06, chest: [6, -6, 0], head: [-4, 4, 0], rl: [74, 0, 0], rk: [-108, 0, 0], ll: [-4, 0, -3], lk: [-12, 0, 0], la: [20, 0, -44], ra: [-20, 0, 40], le: [40, 0, 0] }),
+    k(0.48, stand, { y: 0.02, hip: [10, 8, 0], chest: [16, 8, 0], head: [-14, -6, 0], rl: [100, 0, 0], rk: [-4, 0, 0], rf: [-24, 0, 0], ll: [-8, 0, -3], lk: [-6, 0, 0], la: [46, 0, -48], ra: [-44, 0, 44], le: [34, 0, 0] }),
+    k(0.6, stand, { hip: [12, 10, 0], chest: [18, 10, 0], head: [-16, -8, 0], rl: [104, 0, 0], rk: [-2, 0, 0], rf: [-24, 0, 0], ll: [-10, 0, -3], lk: [-6, 0, 0], la: [50, 0, -50], ra: [-48, 0, 46], le: [30, 0, 0] }),
+    k(0.82, stand, { y: -0.1, rl: [52, 0, 0], rk: [-96, 0, 0], chest: [-2, 0, 0] }),
+    k(1.1, stand),
+  ] },
+  uppercut: { loop: false, priority: "Action", keys: [
+    k(0, stand),
+    k(0.3, stand, crouch(44), { hip: [-4, -20, 0], chest: [-18, -30, -8], head: [10, 40, 0], ra: [-24, 0, 16], re: [64, 0, 0], la: [50, 0, -12], le: [100, 0, 0] }),
+    k(0.42, stand, { y: 0.14, hip: [2, 16, 0], chest: [8, 28, 6], head: [-6, -24, 0], ra: [138, 0, -6], re: [52, 0, 0], la: [8, 0, -24], le: [110, 0, 0], ll: [14, 0, -4], rl: [-18, 0, 4], lk: [-10, 0, 0] }),
+    k(0.54, stand, { y: 0.45, hip: [6, 24, 0], chest: [16, 36, 8], head: [-12, -30, 0], ra: [172, 0, -10], re: [22, 0, 0], la: [-8, 0, -28], le: [104, 0, 0], ll: [18, 0, -4], rl: [-22, 0, 4], rk: [-22, 0, 0], lf: [-24, 0, 0], rf: [-30, 0, 0] }),
+    k(0.82, stand, crouch(22), { chest: [-8, 8, 0], ra: [80, 0, 8], re: [60, 0, 0], la: [20, 0, -12], le: [70, 0, 0] }),
+    k(1.15, stand),
+  ] },
+  block: { loop: false, priority: "Action2", keys: (() => {
+    const guard: Short = { ...crouch(24), chest: [-12, 0, 0], head: [-6, 0, 0], la: [88, 0, 26], le: [104, 0, 0], ra: [88, 0, -26], re: [104, 0, 0], ll: [38, 0, -6], rl: [6, 0, 8] };
+    return [k(0, stand), k(0.14, stand, guard, crouch(30), { chest: [-18, 0, 0] }), k(0.26, stand, guard), k(0.9, stand, guard, { chest: [-9, 0, 0] }), k(1.2, stand)];
+  })() },
+  cast: { loop: false, priority: "Action", keys: [
+    k(0, stand),
+    k(0.45, stand, crouch(20), { chest: [12, 0, 0], head: [-6, 0, 0], la: [-34, 0, -34], ra: [-34, 0, 34], le: [84, 0, 0], re: [84, 0, 0], ll: [30, 0, -6], rl: [-6, 0, 8] }),
+    k(0.62, stand, { y: -0.16, chest: [-18, 0, 0], head: [10, 0, 0], la: [104, 0, 8], ra: [104, 0, -8], le: [4, 0, 0], re: [4, 0, 0], lh: [24, 0, 0], rh: [24, 0, 0], ll: [36, 0, -4], lk: [-38, 0, 0], rl: [-24, 0, 6] }),
+    k(0.76, stand, { y: -0.18, chest: [-14, 0, 0], head: [8, 0, 0], la: [94, 0, 4], ra: [94, 0, -4], le: [10, 0, 0], re: [10, 0, 0], lh: [30, 0, 0], rh: [30, 0, 0], ll: [36, 0, -4], lk: [-40, 0, 0], rl: [-24, 0, 6] }),
+    k(1.2, stand, { y: -0.14, chest: [-12, 0, 0], la: [92, 0, 4], ra: [92, 0, -4], le: [12, 0, 0], re: [12, 0, 0], ll: [30, 0, -4], lk: [-30, 0, 0], rl: [-18, 0, 6] }),
+    k(1.6, stand),
+  ] },
+  shoot: { loop: false, priority: "Action", keys: (() => {
+    const stance: Short = { hip: [0, -30, 0], chest: [0, -48, 0], head: [0, 74, 0], ll: [8, 0, -14], rl: [-4, 0, 14], la: [0, 0, -92], le: [6, 0, 0] };
+    return [
+      k(0, stand), k(0.34, stand, stance, { ra: [86, 0, 6], re: [30, 0, 0] }),
+      k(0.66, stand, stance, { chest: [4, -54, 0], ra: [68, 0, 58], re: [142, 0, 0] }), k(1.0, stand, stance, { chest: [5, -55, 0], ra: [66, 0, 62], re: [146, 0, 0] }),
+      k(1.07, stand, stance, { chest: [2, -52, 0], ra: [40, 0, 82], re: [88, 0, 0], la: [-4, 0, -86] }), k(1.4, stand, stance, { ra: [30, 0, 60], re: [60, 0, 0] }), k(1.75, stand),
+    ];
+  })() },
+  climb: { loop: true, priority: "Movement", keys: (() => {
+    const reach: Short = { y: 0.05, chest: [-4, 10, 4], head: [-18, -6, 0], la: [168, 0, -6], le: [8, 0, 0], ra: [102, 0, 12], re: [74, 0, 0], ll: [8, 0, -4], lk: [-18, 0, 0], lf: [8, 0, 0], rl: [78, 0, 6], rk: [-112, 0, 0], rf: [24, 0, 0] };
+    const pull: Short = { y: -0.12, chest: [2, 0, 0], head: [-14, 0, 0], la: [136, 0, -10], le: [44, 0, 0], ra: [136, 0, 10], re: [44, 0, 0], ll: [46, 0, -5], lk: [-70, 0, 0], lf: [18, 0, 0], rl: [46, 0, 5], rk: [-70, 0, 0], rf: [18, 0, 0] };
+    return [k(0, stand, reach), k(0.25, stand, pull), k(0.5, stand, mirror(reach)), k(0.75, stand, mirror(pull)), k(1.0, stand, reach)];
+  })() },
+  roll: { loop: false, priority: "Action3", keys: (() => {
+    const tuck: Short = { chest: [-38, 0, 0], head: [-30, 0, 0], la: [72, 0, -10], le: [96, 0, 0], ra: [72, 0, 10], re: [96, 0, 0], ll: [108, 0, -6], lk: [-128, 0, 0], rl: [108, 0, 6], rk: [-128, 0, 0] };
+    return [
+      k(0, stand), k(0.16, stand, crouch(52), { chest: [-30, 0, 0], head: [-10, 0, 0], la: [86, 0, -10], ra: [86, 0, 10] }),
+      k(0.3, stand, tuck, { y: -1.0, hip: [-90, 0, 0] }), k(0.44, stand, tuck, { y: -1.3, hip: [-180, 0, 0] }), k(0.58, stand, tuck, { y: -1.0, hip: [-270, 0, 0] }),
+      k(0.74, stand, crouch(56), { hip: [-360, 0, 0], chest: [-22, 0, 0], head: [12, 0, 0], la: [44, 0, -24], ra: [44, 0, 24] }),
+      k(1.0, stand, { hip: [-360, 0, 0] }),
+    ];
+  })() },
+  backflip: { loop: false, priority: "Action3", keys: (() => {
+    const tuck: Short = { chest: [-24, 0, 0], head: [-18, 0, 0], la: [70, 0, -16], le: [80, 0, 0], ra: [70, 0, 16], re: [80, 0, 0], ll: [104, 0, -6], lk: [-124, 0, 0], rl: [104, 0, 6], rk: [-124, 0, 0] };
+    return [
+      k(0, stand), k(0.24, stand, crouch(56), { chest: [-28, 0, 0], head: [14, 0, 0], la: [-58, 0, -14], ra: [-58, 0, 14] }),
+      k(0.38, stand, { y: 0.7, hip: [24, 0, 0], chest: [14, 0, 0], head: [16, 0, 0], la: [168, 0, -14], ra: [168, 0, 14], lf: [-30, 0, 0], rf: [-30, 0, 0] }),
+      k(0.54, stand, tuck, { y: 2.1, hip: [120, 0, 0] }), k(0.68, stand, tuck, { y: 2.3, hip: [220, 0, 0] }),
+      k(0.84, stand, { y: 1.2, hip: [315, 0, 0], la: [110, 0, -36], ra: [110, 0, 36], ll: [40, 0, 0], lk: [-44, 0, 0], rl: [40, 0, 0], rk: [-44, 0, 0] }),
+      k(0.98, stand, crouch(52), { hip: [360, 0, 0], chest: [-20, 0, 0], head: [10, 0, 0], la: [56, 0, -34], ra: [56, 0, 34] }),
+      k(1.35, stand, { hip: [360, 0, 0] }),
+    ];
+  })() },
+  clap: { loop: true, priority: "Action", keys: (() => {
+    const apart: Short = { chest: [2, 0, 0], head: [4, 0, 0], la: [66, 0, -8], le: [62, 0, 0], ra: [66, 0, 8], re: [62, 0, 0] };
+    const together: Short = { chest: [-3, 0, 0], head: [-2, 0, 0], la: [72, 0, 30], le: [52, 0, 0], ra: [72, 0, -30], re: [52, 0, 0] };
+    return [k(0, stand, apart), k(0.16, stand, together, crouch(8)), k(0.32, stand, apart), k(0.48, stand, together, crouch(8)), k(0.64, stand, apart)];
+  })() },
+  salute: { loop: false, priority: "Action", keys: (() => {
+    const up: Short = { chest: [6, 0, 0], head: [4, 0, 0], ra: [14, 0, 84], re: [0, 0, 128], la: [0, 0, -3], ll: [0, 0, 2], rl: [0, 0, -2] };
+    return [k(0, stand), k(0.18, stand, crouch(10), { chest: [-4, 0, 0], ra: [10, 0, 34], re: [0, 0, 40] }), k(0.34, stand, up, { ra: [16, 0, 92], re: [0, 0, 136] }), k(0.46, stand, up), k(1.3, stand, up), k(1.7, stand)];
+  })() },
+  laugh: { loop: true, priority: "Action", keys: (() => {
+    const back: Short = { chest: [14, 0, 0], head: [22, 0, 0], la: [40, 0, 14], le: [92, 0, 0], ra: [40, 0, -14], re: [92, 0, 0] };
+    const fore: Short = { chest: [-10, 0, 0], head: [-6, 0, 4], la: [34, 0, 16], le: [98, 0, 0], ra: [34, 0, -16], re: [98, 0, 0] };
+    return [k(0, stand, back), k(0.18, stand, back, crouch(10), { chest: [8, 0, 3] }), k(0.36, stand, back), k(0.54, stand, back, crouch(10), { chest: [8, 0, -3] }), k(0.95, stand, fore, crouch(18)), k(1.3, stand, back)];
+  })() },
+  shrug: { loop: false, priority: "Action", keys: (() => {
+    const up: Short = { chest: [6, 0, 0], head: [-4, 8, 16], la: [22, 0, -42], le: [78, 0, 0], lh: [-20, 0, 0], ra: [22, 0, 42], re: [78, 0, 0], rh: [-20, 0, 0] };
+    return [k(0, stand), k(0.14, stand, crouch(9), { head: [-4, 0, 0] }), k(0.38, stand, up, { la: [24, 0, -50], ra: [24, 0, 50] }), k(0.52, stand, up), k(1.05, stand, up), k(1.45, stand)];
+  })() },
+  mine: { loop: true, priority: "Action", keys: (() => {
+    const high: Short = { hip: [4, -8, 0], chest: [20, -12, 0], head: [-8, 10, 0], ra: [168, 0, 8], re: [52, 0, 0], la: [150, 0, 12], le: [62, 0, 0], ll: [24, 0, -5], lk: [-18, 0, 0], rl: [-10, 0, 6] };
+    const strike: Short = { ...crouch(30), hip: [-8, 6, 0], chest: [-30, 8, 0], head: [16, -6, 0], ra: [52, 0, -4], re: [14, 0, 0], la: [46, 0, 16], le: [22, 0, 0], ll: [44, 0, -5], rl: [8, 0, 6] };
+    return [k(0, stand, high), k(0.14, stand, high, { chest: [24, -14, 0] }), k(0.28, stand, strike), k(0.38, stand, strike, { chest: [-25, 6, 0], ra: [62, 0, -4] }), k(0.85, stand, high)];
+  })() },
+  victory: { loop: false, priority: "Action", keys: [
+    k(0, stand),
+    k(0.22, stand, crouch(46), { chest: [-22, 0, 0], head: [8, 0, 0], la: [30, 0, -10], ra: [30, 0, 10], le: [110, 0, 0], re: [110, 0, 0] }),
+    k(0.4, stand, { y: 1.1, chest: [14, 0, 0], head: [20, 0, 0], la: [0, 0, -148], ra: [0, 0, 148], le: [4, 0, 0], re: [4, 0, 0], ll: [22, 0, -14], lk: [-52, 0, 0], rl: [-6, 0, 12], rk: [-34, 0, 0] }),
+    k(0.66, stand, crouch(34), { chest: [-10, 0, 0], la: [20, 0, -40], ra: [40, 0, 20], le: [90, 0, 0], re: [110, 0, 0] }),
+    k(0.9, stand, { y: -0.08, hip: [0, 10, 3], chest: [10, 12, -6], head: [14, -8, 6], ra: [0, 0, 158], re: [0, 0, 26], la: [10, 0, -34], le: [86, 0, 0], ll: [8, 0, -10], rl: [-4, 0, 8] }),
+    k(1.8, stand, { y: -0.06, hip: [0, 10, 3], chest: [11, 12, -6], head: [15, -8, 6], ra: [0, 0, 162], re: [0, 0, 20], la: [10, 0, -34], le: [86, 0, 0], ll: [8, 0, -10], rl: [-4, 0, 8] }),
+  ] },
 };
+
+const UPPER = ["UpperTorso", "Head", "LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand"];
+
+/**
+ * Legs and hips from `base`, everything above from `top`. The top motion is retimed to fit a whole
+ * number of its cycles into the base, so a looping result still loops cleanly.
+ */
+export function layer(base: AnimationSpec, top: AnimationSpec): AnimationSpec {
+  const lower = bake(base), upper = bake(top);
+  const length = lower.at(-1)!.time, topLength = upper.at(-1)!.time;
+  const cycles = Math.max(1, Math.round(length / topLength));
+  const keyframes = lower.map((frame) => {
+    const at = frame.time >= length ? (top.loop ? 0 : topLength) : ((frame.time * cycles * topLength) / length) % topLength;
+    const source = upper.reduce((best, f) => (Math.abs(f.time - at) < Math.abs(best.time - at) ? f : best));
+    const poses = Object.fromEntries(Object.entries(frame.poses).filter(([part]) => !UPPER.includes(part)));
+    for (const part of UPPER) if (source.poses[part]) poses[part] = source.poses[part]!;
+    return { time: frame.time, poses };
+  });
+  return { ...base, smooth: false, keyframes };
+}
+
+/** Mirror image: left and right swap, and sideways and twisting angles change sign. */
+export function flip(spec: AnimationSpec): AnimationSpec {
+  const other = (part: string) => (part.startsWith("Left") ? part.replace("Left", "Right") : part.replace("Right", "Left"));
+  return {
+    ...spec,
+    keyframes: spec.keyframes.map((k) => ({
+      time: k.time,
+      poses: Object.fromEntries(Object.entries(k.poses).map(([part, p]) => [other(part), {
+        ...(p.rotation ? { rotation: [p.rotation[0], -p.rotation[1] || 0, -p.rotation[2] || 0] as V } : {}),
+        ...(p.position ? { position: [-p.position[0] || 0, p.position[1], p.position[2]] as V } : {}),
+      }])),
+    })),
+  };
+}
 
 export const MotionBrief = z.object({
   motion: z.enum(MOTION_NAMES),
@@ -225,15 +363,19 @@ export const MotionBrief = z.object({
   speed: z.coerce.number().min(0.25).max(3).catch(1),
   intensity: z.coerce.number().min(0.3).max(1.6).catch(1),
   loop: z.boolean().optional().catch(undefined),
+  /** Upper body from this motion while the legs do `motion`: walk while waving. */
+  with: z.enum(MOTION_NAMES).optional().catch(undefined),
+  /** Swap left and right: wave with the other hand. */
+  mirror: z.boolean().optional().catch(undefined),
 });
 
 /** An editable R15 animation spec from the motion library. */
 export function designAnimation(input: unknown): AnimationSpec {
   const parsed = MotionBrief.safeParse(input);
   if (!parsed.success) throw new Error("Invalid motion brief:\n" + parsed.error.issues.map((i) => `- ${i.path.join(".") || "(root)"}: ${i.message}`).join("\n"));
-  const { motion, speed, intensity, loop, name } = parsed.data;
+  const { motion, speed, intensity, loop, name, with: upper, mirror: flipped } = parsed.data;
   const def = MOTIONS[motion];
-  const scale = (v: V): V => v.map((a) => round(Math.max(-180, Math.min(180, a * intensity)))) as V;
+  const scale = (v: V): V => v.map((a) => round(Math.abs(a) >= 180 ? a : Math.max(-179, Math.min(179, a * intensity)))) as V;
   const keyframes = def.keys.map(([time, short]) => {
     const poses: Record<string, Pose> = {};
     for (const [alias, value] of Object.entries(short)) {
@@ -246,6 +388,8 @@ export function designAnimation(input: unknown): AnimationSpec {
     if (motion === "fall") for (const [alias, value] of Object.entries(short)) if (alias !== "y") poses[JOINT[alias as keyof typeof JOINT]]!.rotation = value as V;
     return { time: round(time / speed), poses };
   });
-  const title = (name ?? motion).replace(/[^A-Za-z0-9_ -]/g, "").slice(0, 40).trim();
-  return { schemaVersion: 1, name: title || motion, rig: "R15", loop: loop ?? def.loop, priority: def.priority, smooth: true, keyframes };
+  const title = (name ?? (upper ? `${motion}_${upper}` : motion)).replace(/[^A-Za-z0-9_ -]/g, "").slice(0, 40).trim();
+  let spec: AnimationSpec = { schemaVersion: 1, name: title || motion, rig: "R15", loop: loop ?? def.loop, priority: def.priority, smooth: true, keyframes };
+  if (upper) spec = layer(spec, designAnimation({ motion: upper, intensity }));
+  return flipped ? flip(spec) : spec;
 }

@@ -21,7 +21,7 @@ Classes: **VERIFIED** (tested against the real runtime it targets) · **IMPLEMEN
 | Studio plugin inside Roblox Studio | VERIFIED | `scripts/studio-live.mjs`: 18/18 operations in real Studio on a blank local place (pairing, typed properties, scripts, stale-write refusal, delete). Undo (Ctrl+Z) and the in-app approval against a live Studio were not exercised |
 | Studio debugger / breakpoints / viewport capture | MISSING | |
 | UI spec → Luau | VERIFIED | Build scripts ran in real Studio |
-| Designed screens (8 screens, 6 themes) | VERIFIED (one theme each) | All 8 built and looked at in real Studio on a desktop viewport; in a play test the shop's Buy and close buttons worked. Other themes and phone sizes: validated by tests, not looked at in Studio |
+| Designed screens (13 screens, 6 themes, style controls) | VERIFIED (samples) | Sample screens and three steered variants looked at in real Studio on a desktop viewport; shop shown at phone-landscape size before the restyle only. Buy, close, collect and the entrance animations exercised in a play test. Not every theme or style combination looked at |
 | UI Builder editing | PARTIAL | JSON editor + preview; no drag/drop hierarchy or property inspector |
 | Lune / Selene / Rojo checks | VERIFIED | Real tools |
 | Luau type checking | MISSING | |
@@ -31,6 +31,7 @@ Classes: **VERIFIED** (tested against the real runtime it targets) · **IMPLEMEN
 | Sound and music: ElevenLabs | IMPLEMENTED | Same: never called with a real key |
 | Upload to Roblox (Open Cloud) | IMPLEMENTED | Same: nothing has been uploaded |
 | Rigging, animation generation, skyboxes, GUI from a picture | MISSING | ForgeGUI offers these; OpenForge does not |
+| One-click Claude Code and Codex connection | VERIFIED | Real CLIs against throwaway config folders; `claude mcp list` connected. Claude Desktop config merging tested on temporary files only |
 | Image generation: local ComfyUI | VERIFIED | Real ComfyUI with Stable Diffusion 1.5 on Apple Silicon, from the packaged app, which starts the server itself. On a 16 GB Mac a 768px two-pass render took about 3.5 minutes; 1024px did not finish in 8 minutes. Custom workflow files: tested against a fake only |
 | Image generation: OpenAI, OpenRouter, Gemini | IMPLEMENTED | Built to the vendors' published request shapes, tested against local fakes. Never called with a real key |
 | Image generation: NVIDIA | IMPLEMENTED (least certain) | NVIDIA's reference page refused automated access; the request follows independent working clients. Never called with a real key |
@@ -45,7 +46,7 @@ Classes: **VERIFIED** (tested against the real runtime it targets) · **IMPLEMEN
 | Blender add-on | VERIFIED | Real Blender 5.3 headless: inspect, cleanup/decimate, send to project inbox; app imports it. The sidebar panel was not clicked by hand |
 | Scene/Object builder | VERIFIED (Lune) | Generated code builds the right instances under `@lune/roblox`; not run in real Studio. No drag gizmos, meshes or terrain |
 | Animation builder | VERIFIED | Creates a real KeyframeSequence; in Studio, Roblox's animator loaded and played one. R6 output not looked at; not published as an asset |
-| Motion library and smoothing (14 R15 motions) | VERIFIED (poses) | Every motion posed on a real R15 rig at seven moments and looked at; not judged by an animator or watched in a running game |
+| Motion library and smoothing (30 R15 motions) | VERIFIED (poses) | Every motion posed on a real R15 rig at seven moments and looked at; not judged by an animator. Layering and mirroring tested in code, not looked at |
 | AI character and animation generation | MISSING | |
 | API keys in macOS Keychain | VERIFIED | Store, replace and delete run with a dummy value, then removed |
 | Spend limits, usage ledger | MOCKED | Against fake provider responses with user-set prices |
