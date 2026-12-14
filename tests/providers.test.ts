@@ -1,6 +1,6 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { Project, UsageLedger } from "@openforge/core";
 import { AssetStore, GenerationEngine, MockImageProvider, SpendLimitError, encodePng } from "@openforge/generation-engine";
 import { ComfyUiProvider, CompositeCredentialStore, EnvCredentialStore, MacKeychainStore, OpenAiImageProvider, buildProviders, fillWorkflow, loadProviderConfig, saveProviderConfig } from "@openforge/providers";
@@ -126,8 +126,8 @@ describe("ComfyUI adapter (against a local fake of the documented routes)", () =
     await new Promise((r) => setTimeout(r, 80));
     expect(engine.cancel(job.id)).toBe(true);
     expect((await engine.waitFor(job.id)).status).toBe("cancelled");
-    await new Promise((r) => setTimeout(r, 30));
-    expect(interrupted).toBe(true);
+    // The interrupt is fire-and-forget; wait for it to arrive instead of guessing how long that takes.
+    await vi.waitFor(() => expect(interrupted).toBe(true), { timeout: 3000 });
 
     const errBase = await serve((req, _b, res) => {
       if (req.url === "/prompt") return void res.end(JSON.stringify({ prompt_id: "e" }));
