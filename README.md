@@ -7,7 +7,7 @@ Open-source AI game-development environment, **Roblox first**: a desktop app, an
 > **Status: v0.2 pre-release.** Useful today for: giving coding agents safe, audited access to a Roblox project; validating and generating Roblox UI (verified in a real Studio runtime); running real Luau/Rojo checks; inspecting and cleaning 3D models with Blender; coordinating several agents on tasks with structured handoffs; and project-scoped visual profiles. **The generation providers are not battle-tested: the only provider that has run against anything real is the mock (synthetic placeholders, not AI). The OpenAI and ComfyUI adapters are implemented to vendor docs and tested against local fakes only.** Full ledger: [docs/COMPLETION_REPORT.md](docs/COMPLETION_REPORT.md).
 
 ## What works
-- **Desktop app**: macOS `.app`/DMG (tested as a packaged app, see [macOS release](docs/MACOS_RELEASE.md)); Windows and Linux builds are produced and smoke-tested in CI.
+- **Desktop app**: macOS `.app`/DMG (tested as a packaged app, see [macOS release](docs/MACOS_RELEASE.md)); Windows and Linux builds (`package:win`, `package:linux`) are launched and tested in CI; they are unsigned and store API keys only from environment variables.
 - **MCP gateway** for any agent: project tools, permissions, audit log, tasks, handoffs, agent registry, visual profile, UI/scene/animation generation, Luau/Rojo checks, 3D inspection and Roblox Studio tools.
 - **Roblox Studio bridge + plugin**: agents propose changes, you approve them (with a script diff), results are read back. See [plugin guide](docs/ROBLOX_PLUGIN.md).
 - **Builders**: UI, scene/object and animation builders that generate Luau.

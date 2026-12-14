@@ -37,7 +37,7 @@ Classes: **VERIFIED** (tested against the real runtime it targets) · **IMPLEMEN
 | Audio, texture/PBR, character, animation generation | MISSING | |
 | API keys in macOS Keychain | IMPLEMENTED | Read path tested; write path not run (would modify your Keychain) |
 | Spend limits, usage ledger | MOCKED | Against fake provider responses with user-set prices |
-| Windows / Linux | PARTIAL | Libraries, gateway and bridge: tests pass on GitHub Actions Ubuntu and Windows (tool-dependent tests skip). No desktop packages, no credential store |
+| Windows / Linux desktop | VERIFIED (launch and core flows) | CI builds both and drives the packaged app: project, gateway, builders, mock generation, restart persistence. Luau checks and the Studio flow are skipped there (no tools). Unsigned; no OS credential store (env vars only); never used by a person |
 | Licence notices for bundled code | VERIFIED | Generated from the bundle: 21 packages, all MIT/ISC/BSD |
 | Security audit, tamper-evident log, fuzzing | MISSING | |
 | CI | VERIFIED | GitHub Actions: tests on Ubuntu, macOS, Windows, plus a macOS app packaging job, all passing |
